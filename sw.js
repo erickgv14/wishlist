@@ -10,7 +10,7 @@
    push it, then open the app twice.
    ======================================================================= */
 
-const CACHE_VERSION = 'wishlist-v1';
+const CACHE_VERSION = 'wishlist-v2';
 
 // Files the app needs to start. Paths are relative to this file.
 const APP_FILES = [

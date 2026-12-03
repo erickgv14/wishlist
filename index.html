@@ -13,56 +13,63 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Wishlist">
-<!-- black-translucent = the status bar sits on top of our purple header with white text -->
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#5b4bdb">
+<!-- "default" lets iOS pick dark or light status-bar text to match the page -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#efebe4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#11100f" media="(prefers-color-scheme: dark)">
 
 <style>
 /* =====================================================================
    THEME
-   All colors live in these variables. Dark mode just swaps the values.
-   Change --accent to re-color the whole app.
+   Warm, neutral "boutique" look. All colors live in these variables;
+   dark mode just swaps the values. --ink is the color of primary buttons.
    ===================================================================== */
 :root {
-  --accent: #5b4bdb;
-  --accent-soft: #ecebfd;
-  --accent-text: #3c3489;
-  --bg: #f6f6f8;
-  --card: #ffffff;
-  --text: #17171c;
-  --muted: #6b6b76;
-  --border: #e3e3ea;
-  --danger: #d63c3c;
-  --success: #2f8a4b;
-  --warn-bg: #fff4dc;
-  --warn-text: #7a4b00;
-  --star: #f2a516;
-  --radius: 14px;
+  --bg: #efebe4;          /* page background (warm cream) */
+  --surface: #f8f6f2;     /* cards, inputs, sheets */
+  --well: #e3ded5;        /* the tile behind product photos */
+  --text: #161514;
+  --muted: #8a857c;
+  --line: rgba(22, 21, 20, .09);
+  --ink: #161514;         /* primary buttons, active chips */
+  --on-ink: #f8f6f2;      /* text on top of --ink */
+  --danger: #b3261e;
+  --star: #161514;
+  --warn-bg: #e7dfcf;
+  --warn-text: #5d5140;
+  --blend: multiply;      /* makes white product backgrounds melt into the tile */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --serif: "New York", ui-serif, Georgia, "Times New Roman", serif;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --accent: #7b6ef0;
-    --accent-soft: #2a2650;
-    --accent-text: #cecbf6;
-    --bg: #0f0f13;
-    --card: #1b1b22;
-    --text: #f1f1f4;
-    --muted: #9a9aa6;
-    --border: #2c2c36;
-    --warn-bg: #3a2c0c;
-    --warn-text: #fac775;
+    --bg: #11100f;
+    --surface: #1b1a18;
+    --well: #e4e0d8;          /* photo tiles stay light so white product shots don't glare */
+    --text: #f2efe9;
+    --muted: #8f8a82;
+    --line: rgba(242, 239, 233, .1);
+    --ink: #f2efe9;
+    --on-ink: #161514;
+    --danger: #f08a82;
+    --star: #f2efe9;
+    --warn-bg: #29241c;
+    --warn-text: #dccaa6;
+    --blend: multiply;
   }
+  .thumb img, .detail-hero img, .photo-box .pv img { filter: brightness(.95); }
+  .thumb .ph, .detail-hero .ph { color: #8a857c; }
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: none;
 }
 body.locked { overflow: hidden; }          /* stops background scrolling when a sheet is open */
@@ -72,66 +79,63 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
 .hidden { display: none !important; }
 
 /* =====================================================================
-   TOP BAR (purple header + filter controls). Sticky so it stays visible.
+   TOP BAR (title, search, filters). Sticky so it stays visible.
    ===================================================================== */
-.topbar { position: sticky; top: 0; z-index: 20; }
-.header {
-  background: var(--accent);
-  color: #fff;
-  padding: calc(var(--safe-top) + 10px) 16px 12px;
-}
+.topbar { position: sticky; top: 0; z-index: 20; background: var(--bg); }
+.header { padding: calc(var(--safe-top) + 14px) 20px 6px; }
 .header-row { display: flex; align-items: center; gap: 8px; }
-.header h1 { font-size: 24px; margin: 0; flex: 1; font-weight: 700; }
+.header h1 { font-size: 30px; margin: 0; flex: 1; font-weight: 600; letter-spacing: -0.03em; }
 .icon-btn {
-  width: 38px; height: 38px; border-radius: 10px; border: 0;
-  background: rgba(255,255,255,.18); color: #fff;
+  width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text);
   display: inline-flex; align-items: center; justify-content: center;
 }
-.icon-btn svg { width: 20px; height: 20px; }
+.icon-btn svg { width: 19px; height: 19px; }
 .search {
-  margin-top: 10px; width: 100%; border: 0; border-radius: 10px;
-  padding: 9px 12px; background: rgba(255,255,255,.95); color: #17171c;
+  margin-top: 12px; width: 100%; border: 1px solid var(--line); border-radius: 999px;
+  padding: 11px 16px 11px 40px; background: var(--surface);
+  /* little magnifying glass drawn with an inline SVG */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a857c' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: 14px center; background-size: 17px;
+  -webkit-appearance: none; appearance: none; outline: none;
 }
+.search::placeholder { color: var(--muted); }
 
-.controls {
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-  padding: 8px 0 8px;
-}
+.controls { padding: 10px 0 10px; border-bottom: 1px solid var(--line); }
 /* Horizontally scrolling chip rows */
 .chips {
-  display: flex; gap: 8px; overflow-x: auto; padding: 2px 16px;
+  display: flex; gap: 8px; overflow-x: auto; padding: 2px 20px;
   scrollbar-width: none;
 }
 .chips::-webkit-scrollbar { display: none; }
 .chips + .chips { margin-top: 8px; }
 .chip {
-  flex: 0 0 auto; border: 1px solid var(--border); background: var(--card);
-  border-radius: 999px; padding: 6px 13px; font-size: 14px; white-space: nowrap;
+  flex: 0 0 auto; border: 1px solid var(--line); background: transparent;
+  border-radius: 999px; padding: 7px 15px; font-size: 14px; white-space: nowrap; font-weight: 500;
 }
-.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.chips.sub .chip { font-size: 13px; padding: 4px 11px; }
-.chips.sub .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.chip.on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.chips.sub .chip { font-size: 13px; padding: 5px 12px; color: var(--muted); }
+.chips.sub .chip.on { background: var(--surface); border-color: var(--text); color: var(--text); }
 
-.toolrow { display: flex; gap: 8px; padding: 8px 16px 0; align-items: center; }
+.toolrow { display: flex; gap: 8px; padding: 10px 20px 0; align-items: center; }
 .toolrow select, .small-btn {
-  border: 1px solid var(--border); background: var(--card); border-radius: 10px;
-  padding: 6px 10px; font-size: 14px; height: 34px;
+  border: 1px solid var(--line); background: var(--surface); border-radius: 999px;
+  padding: 0 14px; font-size: 14px; height: 36px; font-weight: 500;
 }
 .toolrow select { flex: 1; min-width: 0; }
-.small-btn.on { border-color: var(--accent); color: var(--accent); }
+.small-btn.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
 
-.price-panel { display: flex; gap: 8px; padding: 8px 16px 0; align-items: center; font-size: 14px; color: var(--muted); }
+.price-panel { display: flex; gap: 8px; padding: 10px 20px 0; align-items: center; font-size: 14px; color: var(--muted); }
 .price-panel input {
-  width: 0; flex: 1; border: 1px solid var(--border); background: var(--card);
-  border-radius: 10px; padding: 6px 10px;
+  width: 0; flex: 1; border: 1px solid var(--line); background: var(--surface);
+  border-radius: 999px; padding: 7px 14px;
 }
 
 /* =====================================================================
    BANNERS
    ===================================================================== */
 .banner {
-  margin: 12px 16px 0; padding: 10px 12px; border-radius: 12px;
+  margin: 14px 20px 0; padding: 12px 14px; border-radius: 18px;
   background: var(--warn-bg); color: var(--warn-text); font-size: 14px;
   display: flex; gap: 10px; align-items: center;
 }
@@ -141,159 +145,186 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
 /* =====================================================================
    ITEM GRID / LIST
    ===================================================================== */
-main { padding: 12px 16px calc(var(--safe-bottom) + 96px); }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+main { padding: 16px 20px calc(var(--safe-bottom) + 120px); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 22px 14px; align-items: start; }
 .card {
-  background: var(--card); border-radius: var(--radius); overflow: hidden;
-  border: 1px solid var(--border); text-align: left; padding: 0; display: block; width: 100%;
+  background: transparent; border: 0; text-align: left; padding: 0;
+  display: block; width: 100%;
 }
 .thumb {
-  aspect-ratio: 1 / 1; width: 100%; background: var(--accent-soft);
+  aspect-ratio: 4 / 5; width: 100%; background: var(--well); border-radius: 20px;
   display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative;
 }
-.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.thumb .ph { font-size: 34px; font-weight: 700; color: var(--accent); opacity: .7; }
+.thumb img { width: 100%; height: 100%; object-fit: contain; display: block; mix-blend-mode: var(--blend); }
+.thumb .ph { font-family: var(--serif); font-size: 44px; color: var(--muted); opacity: .6; }
 .badge {
-  position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 600;
-  padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff;
+  position: absolute; top: 10px; left: 10px; font-size: 10px; font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase;
+  padding: 4px 9px; border-radius: 999px; background: var(--surface); color: var(--text);
 }
-.card .body { padding: 8px 10px 10px; }
+.card .body { padding: 10px 2px 0; }
+.brand {
+  font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px;
+}
 .card .name {
-  font-size: 14px; font-weight: 600; margin: 0;
+  font-size: 14px; font-weight: 500; margin: 0; line-height: 1.3;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.card .meta { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; gap: 6px; }
-.card .price { font-size: 14px; color: var(--accent); font-weight: 600; }
-.stars-mini { color: var(--star); font-size: 12px; letter-spacing: -1px; }
+.card .meta { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; gap: 6px; }
+.card .price { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.stars-mini { color: var(--muted); font-size: 11px; letter-spacing: 1px; }
 
-/* Compact list view */
-.list { display: flex; flex-direction: column; gap: 8px; }
-.list .card { display: flex; align-items: center; gap: 12px; padding: 8px; }
-.list .thumb { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 10px; aspect-ratio: auto; }
-.list .thumb .ph { font-size: 20px; }
+/* Compact list view (styled like a shopping cart) */
+.list { display: flex; flex-direction: column; gap: 10px; }
+.list .card { display: flex; align-items: center; gap: 14px; padding: 10px; background: var(--surface); border-radius: 22px; }
+.list .thumb { width: 84px; height: 84px; flex: 0 0 84px; border-radius: 16px; aspect-ratio: auto; }
+.list .thumb .ph { font-size: 26px; }
 .list .badge { display: none; }
-.list .card .body { padding: 0; flex: 1; min-width: 0; }
+.list .card .body { padding: 0 6px 0 0; flex: 1; min-width: 0; }
 .list .card .name { -webkit-line-clamp: 1; }
-.list .sub-line { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list .sub-line { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
 
-.empty { text-align: center; color: var(--muted); padding: 60px 20px; }
-.empty b { display: block; color: var(--text); font-size: 18px; margin-bottom: 6px; }
+.empty { text-align: center; color: var(--muted); padding: 70px 24px; }
+.empty b { display: block; color: var(--text); font-family: var(--serif); font-weight: 400; font-size: 24px; margin-bottom: 8px; }
 
 /* =====================================================================
-   BOTTOM TOTAL BAR + ADD BUTTON
+   FLOATING TOTAL BAR + ADD BUTTON
    ===================================================================== */
 .totalbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
-  background: var(--card); border-top: 1px solid var(--border);
-  padding: 10px 16px calc(var(--safe-bottom) + 10px);
-  display: flex; align-items: center; gap: 12px;
+  position: fixed; left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 10px); z-index: 15;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 26px;
+  padding: 10px 10px 10px 20px; display: flex; align-items: center; gap: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .08);
+  max-width: 640px; margin: 0 auto;
 }
-.totalbar .t { flex: 1; min-width: 0; font-size: 14px; }
-.totalbar .t b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.totalbar .t small { color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.totalbar .t { flex: 1; min-width: 0; }
+.total-label { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.total-amount { display: block; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.total-sub { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fab {
-  width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--accent);
-  color: #fff; font-size: 30px; line-height: 1; flex: 0 0 52px;
-  box-shadow: 0 4px 14px rgba(91,75,219,.4);
+  height: 50px; padding: 0 22px; border-radius: 999px; border: 0; background: var(--ink);
+  color: var(--on-ink); font-size: 15px; font-weight: 600; flex: 0 0 auto;
+  display: inline-flex; align-items: center; gap: 6px;
 }
+.fab svg { width: 18px; height: 18px; }
 
 /* =====================================================================
    BOTTOM SHEETS (add/edit form, details, settings, menus)
    ===================================================================== */
 .backdrop {
-  position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 40;
+  position: fixed; inset: 0; background: rgba(0, 0, 0, .4); z-index: 40;
   opacity: 0; pointer-events: none; transition: opacity .2s;
 }
 .backdrop.open { opacity: 1; pointer-events: auto; }
 .sheet {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-  max-height: calc(100% - var(--safe-top) - 24px);
-  background: var(--bg); border-radius: 18px 18px 0 0;
+  max-height: calc(100% - var(--safe-top) - 16px);
+  background: var(--bg); border-radius: 28px 28px 0 0;
   display: flex; flex-direction: column;
-  transform: translateY(105%); transition: transform .25s ease;
+  transform: translateY(105%); transition: transform .28s cubic-bezier(.2, .8, .2, 1);
   max-width: 640px; margin: 0 auto;
 }
 .sheet.open { transform: translateY(0); }
-.sheet-head {
-  display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px;
-  border-bottom: 1px solid var(--border);
+.sheet::before {           /* the little grab handle */
+  content: ""; width: 38px; height: 5px; border-radius: 3px; background: var(--line);
+  position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
 }
-.sheet-head h2 { font-size: 18px; margin: 0; flex: 1; }
-.sheet-head button { border: 0; background: transparent; color: var(--accent); font-size: 16px; padding: 4px 2px; }
-.sheet-head .primary { font-weight: 700; }
-.sheet-body { overflow-y: auto; padding: 14px 16px calc(var(--safe-bottom) + 20px); -webkit-overflow-scrolling: touch; }
+.sheet-head { display: flex; align-items: center; gap: 8px; padding: 20px 20px 10px; }
+.sheet-head h2 { font-size: 17px; margin: 0; flex: 1; font-weight: 600; }
+.sheet-head button { border: 0; background: transparent; color: var(--muted); font-size: 16px; padding: 4px 2px; }
+.sheet-head .primary { color: var(--text); font-weight: 600; }
+.sheet-body { overflow-y: auto; padding: 8px 20px calc(var(--safe-bottom) + 24px); -webkit-overflow-scrolling: touch; }
 
 /* Form layout */
-.field { margin-bottom: 14px; }
-.field label, .label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
-.field input, .field select, .field textarea {
-  width: 100%; border: 1px solid var(--border); background: var(--card);
-  border-radius: 10px; padding: 10px 12px;
+.field { margin-bottom: 16px; }
+.field label, .label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; }
+.field input, .field select, .field textarea, .text-input {
+  width: 100%; border: 1px solid var(--line); background: var(--surface);
+  border-radius: 14px; padding: 12px 14px; outline: none;
 }
-.field textarea { min-height: 80px; resize: vertical; }
+.field textarea { min-height: 84px; resize: vertical; }
 .row { display: flex; gap: 10px; }
 .row > * { flex: 1; min-width: 0; }
 .row > .narrow { flex: 0 0 110px; }
 
 .photo-box {
-  border: 1px dashed var(--border); border-radius: 12px; background: var(--card);
+  border-radius: 20px; background: var(--surface); border: 1px solid var(--line);
   padding: 10px; display: flex; gap: 12px; align-items: center;
 }
 .photo-box .pv {
-  width: 84px; height: 84px; border-radius: 10px; background: var(--accent-soft);
-  overflow: hidden; flex: 0 0 84px; display: flex; align-items: center; justify-content: center;
+  width: 88px; height: 110px; border-radius: 14px; background: var(--well);
+  overflow: hidden; flex: 0 0 88px; display: flex; align-items: center; justify-content: center;
   color: var(--muted); font-size: 12px; text-align: center;
 }
-.photo-box .pv img { width: 100%; height: 100%; object-fit: cover; }
+.photo-box .pv img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: var(--blend); }
 .photo-btns { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
 .btn {
-  border: 1px solid var(--border); background: var(--card); border-radius: 10px;
-  padding: 8px 12px; font-size: 14px;
+  border: 1px solid var(--line); background: var(--surface); border-radius: 999px;
+  padding: 9px 16px; font-size: 14px; font-weight: 500;
 }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--on-ink); font-weight: 600; }
 .btn.danger { color: var(--danger); }
-.btn.block { width: 100%; padding: 12px; font-size: 16px; margin-bottom: 10px; }
-.hint { font-size: 12px; color: var(--muted); margin-top: 5px; }
+.btn.block { width: 100%; padding: 15px; font-size: 16px; margin-bottom: 10px; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
 
 /* Star rating control */
-.stars { display: flex; gap: 4px; }
-.stars button { border: 0; background: transparent; font-size: 28px; padding: 0 2px; color: var(--border); line-height: 1; }
+.stars { display: flex; gap: 2px; }
+.stars button { border: 0; background: transparent; font-size: 26px; padding: 0 3px; color: var(--line); line-height: 1; }
 .stars button.on { color: var(--star); }
 
 /* Segmented status control */
-.seg { display: flex; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
-.seg button { flex: 1; border: 0; background: transparent; padding: 7px 4px; border-radius: 8px; font-size: 14px; }
-.seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+.seg { display: flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
+.seg button { flex: 1; border: 0; background: transparent; padding: 8px 4px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--muted); }
+.seg button.on { background: var(--ink); color: var(--on-ink); }
 
-/* Detail view */
-.detail-img { width: 100%; max-height: 50vh; object-fit: contain; border-radius: 14px; background: var(--card); display: block; }
-.detail-ph { height: 160px; border-radius: 14px; background: var(--accent-soft); display: flex; align-items: center; justify-content: center; font-size: 48px; color: var(--accent); font-weight: 700; }
-.detail h3 { font-size: 22px; margin: 14px 0 4px; }
-.detail .big-price { font-size: 20px; color: var(--accent); font-weight: 700; }
-.kv { display: grid; grid-template-columns: 110px 1fr; gap: 8px 10px; font-size: 15px; margin: 14px 0; }
+/* Detail view: big photo with an info card overlapping its bottom edge */
+.detail-hero {
+  background: var(--well); border-radius: 26px; aspect-ratio: 4 / 5; max-height: 56vh; width: 100%;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.detail-hero img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: var(--blend); }
+.detail-hero .ph { font-family: var(--serif); font-size: 72px; color: var(--muted); opacity: .5; }
+.detail-card {
+  position: relative; margin: -56px 10px 0; padding: 18px 18px 16px; border-radius: 24px;
+  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid var(--line);
+}
+.detail-card .brand { font-size: 12px; }
+.detail-card h3 { font-size: 22px; margin: 2px 0 6px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+.detail-card .desc { font-size: 14px; color: var(--muted); white-space: pre-wrap; margin: 0 0 6px; }
+.kv { display: grid; grid-template-columns: auto 1fr; margin: 12px 0 0; font-size: 14px; }
+.kv dt, .kv dd { padding: 9px 0; border-top: 1px solid var(--line); margin: 0; }
 .kv dt { color: var(--muted); }
-.kv dd { margin: 0; word-break: break-word; }
-.notes { white-space: pre-wrap; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 15px; }
-.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
-.actions .btn { flex: 1; min-width: 46%; padding: 11px; font-size: 15px; }
+.kv dd { text-align: right; word-break: break-word; padding-left: 12px; }
+.kv a { color: var(--text); }
+.buy-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.big-price { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+.big-price small { display: block; font-size: 13px; color: var(--muted); font-weight: 400; letter-spacing: 0; }
+.buy-row .btn { padding: 12px 20px; text-decoration: none; text-align: center; white-space: nowrap; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.actions .btn { flex: 1 1 40%; padding: 11px; font-size: 14px; }
 
 /* Settings */
-.section-title { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 22px 0 8px; font-weight: 600; }
+.section-title { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 26px 0 10px; font-weight: 600; }
 .section-title:first-child { margin-top: 0; }
-.cat-block { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+.cat-block { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 12px 14px; margin-bottom: 10px; }
 .cat-line { display: flex; align-items: center; gap: 6px; }
 .cat-line .nm { flex: 1; font-weight: 600; }
-.cat-line.subl .nm { font-weight: 400; padding-left: 14px; font-size: 15px; }
-.cat-line.subl { margin-top: 6px; }
-.mini { border: 0; background: transparent; color: var(--accent); font-size: 14px; padding: 4px 6px; }
+.cat-line.subl .nm { font-weight: 400; padding-left: 12px; font-size: 15px; color: var(--muted); }
+.cat-line.subl { margin-top: 4px; }
+.mini { border: 0; background: transparent; color: var(--text); font-size: 13px; padding: 4px 6px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
 .mini.danger { color: var(--danger); }
-.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 15px; }
-.setting-row select { border: 1px solid var(--border); background: var(--card); border-radius: 8px; padding: 6px 8px; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.setting-row select { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; }
+.setting-row input[type=checkbox] { accent-color: var(--ink); }
 
 /* Toast message */
 .toast {
-  position: fixed; left: 50%; bottom: calc(var(--safe-bottom) + 90px); transform: translateX(-50%) translateY(20px);
-  background: rgba(20,20,26,.92); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px;
+  position: fixed; left: 50%; bottom: calc(var(--safe-bottom) + 96px); transform: translateX(-50%) translateY(20px);
+  background: var(--ink); color: var(--on-ink); padding: 10px 18px; border-radius: 999px; font-size: 14px; font-weight: 500;
   z-index: 100; opacity: 0; pointer-events: none; transition: all .25s; max-width: 90%; text-align: center;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -358,8 +389,14 @@ main { padding: 12px 16px calc(var(--safe-bottom) + 96px); }
 
 <!-- ================= BOTTOM BAR ================= -->
 <div class="totalbar">
-  <div class="t"><b id="totalMain">—</b><small id="totalSub"></small></div>
-  <button class="fab" id="addBtn" aria-label="Add item">+</button>
+  <div class="t">
+    <span class="total-label" id="totalLabel">All items</span>
+    <span class="total-amount" id="totalAmount">—</span>
+    <span class="total-sub" id="totalSub"></span>
+  </div>
+  <button class="fab" id="addBtn" aria-label="Add item">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add
+  </button>
 </div>
 
 <!-- ================= SHEETS ================= -->
@@ -407,7 +444,7 @@ main { padding: 12px 16px calc(var(--safe-bottom) + 96px); }
       <input type="file" accept="image/*" capture="environment" id="camInput" class="hidden">
       <input type="file" accept="image/*" id="libInput" class="hidden">
       <div class="row" style="margin-top:8px">
-        <input id="fImgUrl" type="url" placeholder="…or paste an image URL" style="border:1px solid var(--border);background:var(--card);border-radius:10px;padding:10px 12px">
+        <input id="fImgUrl" class="text-input" type="url" placeholder="…or paste an image URL">
         <button class="btn narrow" id="fetchImgBtn" style="flex:0 0 auto">Get</button>
       </div>
       <div class="hint" id="imgHint"></div>
@@ -817,7 +854,9 @@ function visibleItems() {
   return list.sort(sorters[u.sort] || sorters.newest);
 }
 
-// Builds the text for the bottom bar, e.g. "Shoes · 6 items" / "$540 + MX$1,200 ≈ $611"
+// Builds the text for the bottom bar:
+//   label  "Shoes · 6 items"     amount "$540"  (or "≈ $611" when currencies are mixed)
+//   sub    "$540 + MX$1,200 · rates 2026-12-02"
 function totalsText(list) {
   const u = state.ui;
   let label = 'All items';
@@ -830,34 +869,32 @@ function totalsText(list) {
   }
   if (u.status === 'bought') label += ' (bought)';
   if (u.status === 'gift') label += ' (gift ideas)';
+  label += ` · ${list.length} item${list.length === 1 ? '' : 's'}`;
 
   // Add up prices separately for each currency
   const sums = {};
   for (const it of list) if (it.price != null) sums[it.currency] = (sums[it.currency] || 0) + it.price;
   const curs = Object.keys(sums);
-  let main = `${label} · ${list.length} item${list.length === 1 ? '' : 's'}`;
-  let sub = '';
-  if (curs.length) {
-    const home = state.settings.homeCurrency;
+  const home = state.settings.homeCurrency;
+  let amount = money(0, home), sub = '';
+  if (curs.length === 1) {
+    amount = money(sums[curs[0]], curs[0]);
+  } else if (curs.length > 1) {
     curs.sort((a, b) => (a === home ? -1 : b === home ? 1 : a.localeCompare(b)));
     const parts = curs.map(c => money(sums[c], c));
-    if (curs.length === 1) {
-      main += ` · ${parts[0]}`;
+    let total = 0, ok = state.settings.convert;
+    if (ok) for (const c of curs) { const v = toHome(sums[c], c); if (v == null) { ok = false; break; } total += v; }
+    if (ok) {
+      amount = '≈ ' + money(total, home);
+      sub = parts.join(' + ') + (state.rates ? ` · rates ${state.rates.date || ''}` : '');
     } else {
-      sub = parts.join(' + ');
-      if (state.settings.convert) {
-        let total = 0, ok = true;
-        for (const c of curs) { const v = toHome(sums[c], c); if (v == null) { ok = false; break; } total += v; }
-        if (ok) {
-          main += ` · ≈ ${money(total, home)}`;
-          if (state.rates) sub += ` · rates ${state.rates.date || ''}`;
-        }
-      }
+      amount = parts[0] + (parts.length > 1 ? ' +' : '');
+      sub = parts.slice(1).join(' + ');
     }
   }
   const unpriced = list.filter(it => it.price == null).length;
   if (unpriced) sub = (sub ? sub + ' · ' : '') + `${unpriced} without price`;
-  return { main, sub };
+  return { label, amount, sub };
 }
 
 /* ---------- 8. RENDERING THE MAIN SCREEN ---------- */
@@ -902,19 +939,22 @@ function starsMini(n) { return n ? '★'.repeat(n) : ''; }
 
 function cardHTML(it) {
   const src = imageSrc(it);
+  const initial = esc((it.name[0] || '?').toUpperCase());
   const thumb = src
-    ? `<img src="${esc(src)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ph',textContent:'${esc((it.name[0] || '?').toUpperCase())}'}))">`
-    : `<span class="ph">${esc((it.name[0] || '?').toUpperCase())}</span>`;
+    ? `<img src="${esc(src)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ph',textContent:'${initial}'}))">`
+    : `<span class="ph">${initial}</span>`;
   const badge = it.status !== 'want' ? `<span class="badge">${STATUS_LABELS[it.status]}</span>` : '';
   const price = it.price != null ? money(it.price, it.currency) : '—';
   const cat = findCat(it.cat);
-  const subName = (findSub(cat, it.sub) || {}).name;
-  const line2 = [it.store, subName || (cat && cat.name), it.status !== 'want' ? STATUS_LABELS[it.status] : ''].filter(Boolean).join(' · ');
+  const placeName = (findSub(cat, it.sub) || {}).name || (cat && cat.name) || '';
+  const brand = it.store || placeName;                 // top line: brand, or category if no brand
+  const line2 = [it.store ? placeName : '', it.status !== 'want' ? STATUS_LABELS[it.status] : ''].filter(Boolean).join(' · ');
   return `<button class="card" data-id="${esc(it.id)}">
     <div class="thumb">${thumb}${badge}</div>
     <div class="body">
+      ${brand ? `<div class="brand">${esc(brand)}</div>` : ''}
       <p class="name">${esc(it.name)}</p>
-      ${state.ui.view === 'list' ? `<div class="sub-line">${esc(line2)}</div>` : ''}
+      ${state.ui.view === 'list' && line2 ? `<div class="sub-line">${esc(line2)}</div>` : ''}
       <div class="meta"><span class="price">${esc(price)}</span><span class="stars-mini">${starsMini(it.priority)}</span></div>
     </div>
   </button>`;
@@ -935,8 +975,10 @@ function renderItems() {
   } else empty.classList.add('hidden');
 
   const t = totalsText(list);
-  $('#totalMain').textContent = t.main;
+  $('#totalLabel').textContent = t.label;
+  $('#totalAmount').textContent = t.amount;
   $('#totalSub').textContent = t.sub;
+  $('#totalSub').classList.toggle('hidden', !t.sub);
 }
 
 function renderBackupBanner() {
@@ -1134,30 +1176,36 @@ function showDetail(id) {
   const rows = [
     ['Category', esc(cat ? cat.name + (subName ? ' › ' + subName : '') : 'Uncategorized')],
     ['Status', esc(STATUS_LABELS[it.status]) + (it.boughtAt ? ` (${fmtDate(it.boughtAt)})` : '')],
-    it.store ? ['Store / brand', esc(it.store)] : null,
-    it.url ? ['Link', `<a href="${esc(it.url)}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(hostOf(it.url))}</a>`] : null,
+    it.url ? ['Link', `<a href="${esc(it.url)}" target="_blank" rel="noopener" >${esc(hostOf(it.url))}</a>`] : null,
     ['Added', fmtDate(it.added)],
   ].filter(Boolean);
 
   let converted = '';
   if (it.price != null && it.currency !== state.settings.homeCurrency) {
     const v = toHome(it.price, it.currency);
-    if (v != null) converted = ` <span style="font-size:14px;color:var(--muted);font-weight:400">≈ ${esc(money(v, state.settings.homeCurrency))}</span>`;
+    if (v != null) converted = `<small>≈ ${esc(money(v, state.settings.homeCurrency))}</small>`;
   }
 
   $('#detailBody').innerHTML = `
-    ${src ? `<img class="detail-img" src="${esc(src)}" alt="">` : `<div class="detail-ph">${esc((it.name[0] || '?').toUpperCase())}</div>`}
-    <h3>${esc(it.name)}</h3>
-    <div class="big-price">${it.price != null ? esc(money(it.price, it.currency)) : 'No price'}${converted}</div>
-    <div class="stars" id="dStars" style="margin-top:8px">${[1, 2, 3, 4, 5].map(n => `<button data-star="${n}" class="${n <= (it.priority || 0) ? 'on' : ''}">★</button>`).join('')}</div>
-    <dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-    ${it.notes ? `<div class="notes">${esc(it.notes)}</div>` : ''}
+    <div class="detail-hero">
+      ${src ? `<img src="${esc(src)}" alt="">` : `<span class="ph">${esc((it.name[0] || '?').toUpperCase())}</span>`}
+    </div>
+    <div class="detail-card">
+      ${it.store ? `<div class="brand">${esc(it.store)}</div>` : ''}
+      <h3>${esc(it.name)}</h3>
+      ${it.notes ? `<p class="desc">${esc(it.notes)}</p>` : ''}
+      <div class="stars" id="dStars">${[1, 2, 3, 4, 5].map(n => `<button data-star="${n}" class="${n <= (it.priority || 0) ? 'on' : ''}" aria-label="${n} stars">★</button>`).join('')}</div>
+      <dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+      <div class="buy-row">
+        <div class="big-price">${it.price != null ? esc(money(it.price, it.currency)) : 'No price'}${converted}</div>
+        ${it.url ? `<a class="btn primary" href="${esc(it.url)}" target="_blank" rel="noopener">View product</a>` : ''}
+      </div>
+    </div>
     <div class="actions">
-      ${it.url ? `<a class="btn primary" style="text-align:center;text-decoration:none" href="${esc(it.url)}" target="_blank" rel="noopener">Open product page</a>` : ''}
       ${it.status === 'bought'
         ? `<button class="btn" data-act="want">Want again</button>`
         : `<button class="btn" data-act="bought">Mark as bought</button>`}
-      ${it.status === 'gift' ? `<button class="btn" data-act="want">Move to Want</button>` : (it.status === 'want' ? `<button class="btn" data-act="gift">Mark as gift idea</button>` : '')}
+      ${it.status === 'gift' ? `<button class="btn" data-act="want">Move to Want</button>` : (it.status === 'want' ? `<button class="btn" data-act="gift">Gift idea</button>` : '')}
       <button class="btn" data-act="edit">Edit</button>
       <button class="btn danger" data-act="delete">Delete</button>
     </div>`;
