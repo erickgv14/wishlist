@@ -10,16 +10,16 @@
    push it, then open the app twice.
    ======================================================================= */
 
-const CACHE_VERSION = 'wishlist-v2';
+const CACHE_VERSION = 'wishlist-v3';
 
 // Files the app needs to start. Paths are relative to this file.
 const APP_FILES = [
   './',
   './index.html',
   './manifest.json',
-  './icon-180.png',
-  './icon-192.png',
-  './icon-512.png',
+  './icon-v2-180.png',
+  './icon-v2-192.png',
+  './icon-v2-512.png',
 ];
 
 // Install: save the app files
