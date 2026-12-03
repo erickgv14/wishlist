@@ -1,0 +1,1577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- viewport-fit=cover lets the page draw under the notch / home indicator;
+     we then add padding with env(safe-area-inset-*) so nothing gets hidden. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wishlist</title>
+
+<!-- PWA / iOS home-screen settings -->
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wishlist">
+<!-- black-translucent = the status bar sits on top of our purple header with white text -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#5b4bdb">
+
+<style>
+/* =====================================================================
+   THEME
+   All colors live in these variables. Dark mode just swaps the values.
+   Change --accent to re-color the whole app.
+   ===================================================================== */
+:root {
+  --accent: #5b4bdb;
+  --accent-soft: #ecebfd;
+  --accent-text: #3c3489;
+  --bg: #f6f6f8;
+  --card: #ffffff;
+  --text: #17171c;
+  --muted: #6b6b76;
+  --border: #e3e3ea;
+  --danger: #d63c3c;
+  --success: #2f8a4b;
+  --warn-bg: #fff4dc;
+  --warn-text: #7a4b00;
+  --star: #f2a516;
+  --radius: 14px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #7b6ef0;
+    --accent-soft: #2a2650;
+    --accent-text: #cecbf6;
+    --bg: #0f0f13;
+    --card: #1b1b22;
+    --text: #f1f1f4;
+    --muted: #9a9aa6;
+    --border: #2c2c36;
+    --warn-bg: #3a2c0c;
+    --warn-text: #fac775;
+  }
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  overscroll-behavior-y: none;
+}
+body.locked { overflow: hidden; }          /* stops background scrolling when a sheet is open */
+button { font: inherit; color: inherit; cursor: pointer; }
+/* 16px+ on inputs stops iOS from zooming in when you tap a field */
+input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
+.hidden { display: none !important; }
+
+/* =====================================================================
+   TOP BAR (purple header + filter controls). Sticky so it stays visible.
+   ===================================================================== */
+.topbar { position: sticky; top: 0; z-index: 20; }
+.header {
+  background: var(--accent);
+  color: #fff;
+  padding: calc(var(--safe-top) + 10px) 16px 12px;
+}
+.header-row { display: flex; align-items: center; gap: 8px; }
+.header h1 { font-size: 24px; margin: 0; flex: 1; font-weight: 700; }
+.icon-btn {
+  width: 38px; height: 38px; border-radius: 10px; border: 0;
+  background: rgba(255,255,255,.18); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.icon-btn svg { width: 20px; height: 20px; }
+.search {
+  margin-top: 10px; width: 100%; border: 0; border-radius: 10px;
+  padding: 9px 12px; background: rgba(255,255,255,.95); color: #17171c;
+}
+
+.controls {
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 0 8px;
+}
+/* Horizontally scrolling chip rows */
+.chips {
+  display: flex; gap: 8px; overflow-x: auto; padding: 2px 16px;
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chips + .chips { margin-top: 8px; }
+.chip {
+  flex: 0 0 auto; border: 1px solid var(--border); background: var(--card);
+  border-radius: 999px; padding: 6px 13px; font-size: 14px; white-space: nowrap;
+}
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chips.sub .chip { font-size: 13px; padding: 4px 11px; }
+.chips.sub .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+
+.toolrow { display: flex; gap: 8px; padding: 8px 16px 0; align-items: center; }
+.toolrow select, .small-btn {
+  border: 1px solid var(--border); background: var(--card); border-radius: 10px;
+  padding: 6px 10px; font-size: 14px; height: 34px;
+}
+.toolrow select { flex: 1; min-width: 0; }
+.small-btn.on { border-color: var(--accent); color: var(--accent); }
+
+.price-panel { display: flex; gap: 8px; padding: 8px 16px 0; align-items: center; font-size: 14px; color: var(--muted); }
+.price-panel input {
+  width: 0; flex: 1; border: 1px solid var(--border); background: var(--card);
+  border-radius: 10px; padding: 6px 10px;
+}
+
+/* =====================================================================
+   BANNERS
+   ===================================================================== */
+.banner {
+  margin: 12px 16px 0; padding: 10px 12px; border-radius: 12px;
+  background: var(--warn-bg); color: var(--warn-text); font-size: 14px;
+  display: flex; gap: 10px; align-items: center;
+}
+.banner span { flex: 1; }
+.banner button { border: 0; background: transparent; font-weight: 600; color: inherit; padding: 4px; }
+
+/* =====================================================================
+   ITEM GRID / LIST
+   ===================================================================== */
+main { padding: 12px 16px calc(var(--safe-bottom) + 96px); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.card {
+  background: var(--card); border-radius: var(--radius); overflow: hidden;
+  border: 1px solid var(--border); text-align: left; padding: 0; display: block; width: 100%;
+}
+.thumb {
+  aspect-ratio: 1 / 1; width: 100%; background: var(--accent-soft);
+  display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative;
+}
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb .ph { font-size: 34px; font-weight: 700; color: var(--accent); opacity: .7; }
+.badge {
+  position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 600;
+  padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff;
+}
+.card .body { padding: 8px 10px 10px; }
+.card .name {
+  font-size: 14px; font-weight: 600; margin: 0;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.card .meta { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; gap: 6px; }
+.card .price { font-size: 14px; color: var(--accent); font-weight: 600; }
+.stars-mini { color: var(--star); font-size: 12px; letter-spacing: -1px; }
+
+/* Compact list view */
+.list { display: flex; flex-direction: column; gap: 8px; }
+.list .card { display: flex; align-items: center; gap: 12px; padding: 8px; }
+.list .thumb { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 10px; aspect-ratio: auto; }
+.list .thumb .ph { font-size: 20px; }
+.list .badge { display: none; }
+.list .card .body { padding: 0; flex: 1; min-width: 0; }
+.list .card .name { -webkit-line-clamp: 1; }
+.list .sub-line { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.empty { text-align: center; color: var(--muted); padding: 60px 20px; }
+.empty b { display: block; color: var(--text); font-size: 18px; margin-bottom: 6px; }
+
+/* =====================================================================
+   BOTTOM TOTAL BAR + ADD BUTTON
+   ===================================================================== */
+.totalbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
+  background: var(--card); border-top: 1px solid var(--border);
+  padding: 10px 16px calc(var(--safe-bottom) + 10px);
+  display: flex; align-items: center; gap: 12px;
+}
+.totalbar .t { flex: 1; min-width: 0; font-size: 14px; }
+.totalbar .t b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.totalbar .t small { color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fab {
+  width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--accent);
+  color: #fff; font-size: 30px; line-height: 1; flex: 0 0 52px;
+  box-shadow: 0 4px 14px rgba(91,75,219,.4);
+}
+
+/* =====================================================================
+   BOTTOM SHEETS (add/edit form, details, settings, menus)
+   ===================================================================== */
+.backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 40;
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.backdrop.open { opacity: 1; pointer-events: auto; }
+.sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+  max-height: calc(100% - var(--safe-top) - 24px);
+  background: var(--bg); border-radius: 18px 18px 0 0;
+  display: flex; flex-direction: column;
+  transform: translateY(105%); transition: transform .25s ease;
+  max-width: 640px; margin: 0 auto;
+}
+.sheet.open { transform: translateY(0); }
+.sheet-head {
+  display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.sheet-head h2 { font-size: 18px; margin: 0; flex: 1; }
+.sheet-head button { border: 0; background: transparent; color: var(--accent); font-size: 16px; padding: 4px 2px; }
+.sheet-head .primary { font-weight: 700; }
+.sheet-body { overflow-y: auto; padding: 14px 16px calc(var(--safe-bottom) + 20px); -webkit-overflow-scrolling: touch; }
+
+/* Form layout */
+.field { margin-bottom: 14px; }
+.field label, .label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
+.field input, .field select, .field textarea {
+  width: 100%; border: 1px solid var(--border); background: var(--card);
+  border-radius: 10px; padding: 10px 12px;
+}
+.field textarea { min-height: 80px; resize: vertical; }
+.row { display: flex; gap: 10px; }
+.row > * { flex: 1; min-width: 0; }
+.row > .narrow { flex: 0 0 110px; }
+
+.photo-box {
+  border: 1px dashed var(--border); border-radius: 12px; background: var(--card);
+  padding: 10px; display: flex; gap: 12px; align-items: center;
+}
+.photo-box .pv {
+  width: 84px; height: 84px; border-radius: 10px; background: var(--accent-soft);
+  overflow: hidden; flex: 0 0 84px; display: flex; align-items: center; justify-content: center;
+  color: var(--muted); font-size: 12px; text-align: center;
+}
+.photo-box .pv img { width: 100%; height: 100%; object-fit: cover; }
+.photo-btns { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.btn {
+  border: 1px solid var(--border); background: var(--card); border-radius: 10px;
+  padding: 8px 12px; font-size: 14px;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn.danger { color: var(--danger); }
+.btn.block { width: 100%; padding: 12px; font-size: 16px; margin-bottom: 10px; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 5px; }
+
+/* Star rating control */
+.stars { display: flex; gap: 4px; }
+.stars button { border: 0; background: transparent; font-size: 28px; padding: 0 2px; color: var(--border); line-height: 1; }
+.stars button.on { color: var(--star); }
+
+/* Segmented status control */
+.seg { display: flex; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
+.seg button { flex: 1; border: 0; background: transparent; padding: 7px 4px; border-radius: 8px; font-size: 14px; }
+.seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+
+/* Detail view */
+.detail-img { width: 100%; max-height: 50vh; object-fit: contain; border-radius: 14px; background: var(--card); display: block; }
+.detail-ph { height: 160px; border-radius: 14px; background: var(--accent-soft); display: flex; align-items: center; justify-content: center; font-size: 48px; color: var(--accent); font-weight: 700; }
+.detail h3 { font-size: 22px; margin: 14px 0 4px; }
+.detail .big-price { font-size: 20px; color: var(--accent); font-weight: 700; }
+.kv { display: grid; grid-template-columns: 110px 1fr; gap: 8px 10px; font-size: 15px; margin: 14px 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; word-break: break-word; }
+.notes { white-space: pre-wrap; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 15px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.actions .btn { flex: 1; min-width: 46%; padding: 11px; font-size: 15px; }
+
+/* Settings */
+.section-title { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 22px 0 8px; font-weight: 600; }
+.section-title:first-child { margin-top: 0; }
+.cat-block { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+.cat-line { display: flex; align-items: center; gap: 6px; }
+.cat-line .nm { flex: 1; font-weight: 600; }
+.cat-line.subl .nm { font-weight: 400; padding-left: 14px; font-size: 15px; }
+.cat-line.subl { margin-top: 6px; }
+.mini { border: 0; background: transparent; color: var(--accent); font-size: 14px; padding: 4px 6px; }
+.mini.danger { color: var(--danger); }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 15px; }
+.setting-row select { border: 1px solid var(--border); background: var(--card); border-radius: 8px; padding: 6px 8px; }
+
+/* Toast message */
+.toast {
+  position: fixed; left: 50%; bottom: calc(var(--safe-bottom) + 90px); transform: translateX(-50%) translateY(20px);
+  background: rgba(20,20,26,.92); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px;
+  z-index: 100; opacity: 0; pointer-events: none; transition: all .25s; max-width: 90%; text-align: center;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- ================= TOP BAR ================= -->
+<div class="topbar">
+  <div class="header">
+    <div class="header-row">
+      <h1>Wishlist</h1>
+      <button class="icon-btn" id="viewBtn" aria-label="Switch grid or list view"></button>
+      <button class="icon-btn" id="settingsBtn" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+    <input class="search" id="search" type="search" placeholder="Search name, brand, notes" autocomplete="off">
+  </div>
+
+  <div class="controls">
+    <div class="chips" id="catChips"></div>
+    <div class="chips sub hidden" id="subChips"></div>
+    <div class="toolrow">
+      <select id="statusSel" aria-label="Status filter">
+        <option value="active">Not bought</option>
+        <option value="want">Want</option>
+        <option value="gift">Gift ideas</option>
+        <option value="bought">Bought</option>
+        <option value="all">All statuses</option>
+      </select>
+      <select id="sortSel" aria-label="Sort">
+        <option value="newest">Newest</option>
+        <option value="oldest">Oldest</option>
+        <option value="price-asc">Lowest price</option>
+        <option value="price-desc">Highest price</option>
+        <option value="name">Name A–Z</option>
+        <option value="priority">Most stars</option>
+      </select>
+      <button class="small-btn" id="priceBtn">Price</button>
+    </div>
+    <div class="price-panel hidden" id="pricePanel">
+      <input id="minPrice" type="number" inputmode="decimal" placeholder="Min">
+      <span>to</span>
+      <input id="maxPrice" type="number" inputmode="decimal" placeholder="Max">
+      <button class="mini" id="clearPrice">Clear</button>
+    </div>
+  </div>
+</div>
+
+<!-- Backup reminder (shown by renderBackupBanner) -->
+<div class="banner hidden" id="backupBanner">
+  <span id="backupText">It's been a while since your last backup.</span>
+  <button id="backupNow">Back up</button>
+  <button id="backupLater" aria-label="Dismiss">✕</button>
+</div>
+
+<main>
+  <div id="items" class="grid"></div>
+  <div id="empty" class="empty hidden"></div>
+</main>
+
+<!-- ================= BOTTOM BAR ================= -->
+<div class="totalbar">
+  <div class="t"><b id="totalMain">—</b><small id="totalSub"></small></div>
+  <button class="fab" id="addBtn" aria-label="Add item">+</button>
+</div>
+
+<!-- ================= SHEETS ================= -->
+<div class="backdrop" id="backdrop"></div>
+
+<!-- Add menu: paste from Shortcut or start a blank item -->
+<section class="sheet" id="addSheet">
+  <div class="sheet-head"><h2>Add item</h2><button data-close>Close</button></div>
+  <div class="sheet-body">
+    <button class="btn primary block" id="pasteBtn">Paste from Shortcut</button>
+    <button class="btn block" id="blankBtn">New item</button>
+    <p class="hint">"Paste from Shortcut" reads what the Wishlist Shortcut copied (name, price, link and photo). If your clipboard only has a link, it starts a new item with that link.</p>
+  </div>
+</section>
+
+<!-- Fallback for when the app can't read the clipboard directly -->
+<section class="sheet" id="pasteSheet">
+  <div class="sheet-head"><h2>Paste</h2><button data-close>Cancel</button><button class="primary" id="pasteUse">Use</button></div>
+  <div class="sheet-body">
+    <p class="hint" style="margin-top:0">Long-press in the box below and tap <b>Paste</b>, then tap <b>Use</b>.</p>
+    <div class="field"><textarea id="pasteArea" rows="6" placeholder="Paste here"></textarea></div>
+  </div>
+</section>
+
+<!-- Add / edit form -->
+<section class="sheet" id="formSheet">
+  <div class="sheet-head"><button data-close>Cancel</button><h2 id="formTitle" style="text-align:center">New item</h2><button class="primary" id="saveBtn">Save</button></div>
+  <div class="sheet-body">
+    <div class="field">
+      <label for="fName">Name *</label>
+      <input id="fName" type="text" autocomplete="off" placeholder="e.g. Air Jordan 1 Mid">
+    </div>
+
+    <div class="field">
+      <span class="label">Photo</span>
+      <div class="photo-box">
+        <div class="pv" id="fPreview">No photo</div>
+        <div class="photo-btns">
+          <button class="btn" id="camBtn">Camera</button>
+          <button class="btn" id="libBtn">Library</button>
+          <button class="btn danger hidden" id="rmPhotoBtn">Remove</button>
+        </div>
+      </div>
+      <!-- Hidden file inputs. capture="environment" opens the back camera directly. -->
+      <input type="file" accept="image/*" capture="environment" id="camInput" class="hidden">
+      <input type="file" accept="image/*" id="libInput" class="hidden">
+      <div class="row" style="margin-top:8px">
+        <input id="fImgUrl" type="url" placeholder="…or paste an image URL" style="border:1px solid var(--border);background:var(--card);border-radius:10px;padding:10px 12px">
+        <button class="btn narrow" id="fetchImgBtn" style="flex:0 0 auto">Get</button>
+      </div>
+      <div class="hint" id="imgHint"></div>
+    </div>
+
+    <div class="row">
+      <div class="field"><label for="fPrice">Price</label><input id="fPrice" type="text" inputmode="decimal" placeholder="0.00"></div>
+      <div class="field narrow"><label for="fCur">Currency</label><select id="fCur"></select></div>
+    </div>
+
+    <div class="row">
+      <div class="field"><label for="fCat">Category</label><select id="fCat"></select></div>
+      <div class="field"><label for="fSub">Subcategory</label><select id="fSub"></select></div>
+    </div>
+
+    <div class="field">
+      <span class="label">Priority</span>
+      <div class="stars" id="fStars"></div>
+    </div>
+
+    <div class="field">
+      <span class="label">Status</span>
+      <div class="seg" id="fStatus">
+        <button data-v="want">Want</button><button data-v="gift">Gift idea</button><button data-v="bought">Bought</button>
+      </div>
+    </div>
+
+    <div class="field"><label for="fUrl">Product link</label><input id="fUrl" type="url" placeholder="https://…" autocomplete="off"></div>
+    <div class="field"><label for="fStore">Store / brand</label><input id="fStore" type="text" autocomplete="off"></div>
+    <div class="field"><label for="fNotes">Notes</label><textarea id="fNotes" placeholder="Size, color, etc."></textarea></div>
+  </div>
+</section>
+
+<!-- Item details -->
+<section class="sheet" id="detailSheet">
+  <div class="sheet-head"><h2>Details</h2><button data-close>Done</button></div>
+  <div class="sheet-body detail" id="detailBody"></div>
+</section>
+
+<!-- Settings -->
+<section class="sheet" id="settingsSheet">
+  <div class="sheet-head"><h2>Settings</h2><button data-close>Done</button></div>
+  <div class="sheet-body" id="settingsBody">
+    <div class="section-title">Backup</div>
+    <button class="btn primary block" id="exportBtn">Export backup (JSON)</button>
+    <button class="btn block" id="importBtn">Import backup…</button>
+    <input type="file" id="importInput" accept="application/json,.json" class="hidden">
+    <p class="hint" id="backupInfo"></p>
+
+    <div class="section-title">Currency</div>
+    <div class="setting-row">
+      <span>Home currency (for totals)</span>
+      <select id="homeCur"></select>
+    </div>
+    <div class="setting-row">
+      <span>Convert mixed currencies in totals</span>
+      <input type="checkbox" id="convertToggle" style="width:22px;height:22px">
+    </div>
+    <p class="hint" id="ratesInfo"></p>
+
+    <div class="section-title">Categories</div>
+    <div id="catEditor"></div>
+    <button class="btn block" id="addCatBtn">+ Add category</button>
+
+    <div class="section-title">Storage</div>
+    <p class="hint" id="storageInfo">—</p>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =======================================================================
+   WISHLIST APP
+   Plain JavaScript, no framework, no build step.
+   Sections:
+     1. Settings & constants
+     2. Small helpers
+     3. IndexedDB (storage)
+     4. Images (compress, fetch, convert)
+     5. Exchange rates
+     6. App state & loading
+     7. Filtering, sorting, totals
+     8. Rendering the main screen
+     9. Bottom sheets (open/close)
+    10. Add / edit form
+    11. Detail view
+    12. Settings: categories, export/import
+    13. Shortcut handoff (clipboard paste + URL parameters)
+    14. Wiring up events & starting the app
+   ======================================================================= */
+
+/* ---------- 1. SETTINGS & CONSTANTS ---------- */
+
+const DB_NAME = 'wishlist-db';
+const DB_VERSION = 1;
+const IMAGE_MAX_WIDTH = 800;        // px; photos are scaled down to this width
+const IMAGE_QUALITY = 0.7;          // JPEG quality 0–1
+const BACKUP_REMINDER_DAYS = 14;    // show the backup banner after this many days
+const RATES_MAX_AGE_HOURS = 12;     // re-download exchange rates after this long
+
+// Currencies offered in the pickers. Add or remove codes freely (ISO 4217 codes).
+const CURRENCIES = ['USD', 'MXN', 'EUR', 'GBP', 'CAD', 'JPY'];
+
+// Free exchange-rate sources, no API key needed. The first one that works is used.
+// Each entry turns the server's JSON into { date, rates } where rates are "units per 1 USD".
+const RATE_SOURCES = [
+  { url: 'https://api.frankfurter.dev/v1/latest?base=USD',
+    parse: j => ({ date: j.date, rates: { ...j.rates, USD: 1 } }) },
+  { url: 'https://open.er-api.com/v6/latest/USD',
+    parse: j => ({ date: (j.time_last_update_utc || '').slice(5, 16), rates: { ...j.rates, USD: 1 } }) },
+];
+
+// Starting categories. Only used the very first time the app runs;
+// after that, categories are stored in the database and edited in Settings.
+const DEFAULT_CATEGORIES = [
+  { id: 'clothes', name: 'Clothes', subs: ['Outerwear', 'Shirts', 'Pants', 'Shoes', 'Jerseys', 'Accessories'] },
+  { id: 'electronics', name: 'Electronics', subs: ['Consoles', 'Games', 'Cables & Adapters', 'PC Parts', 'Audio', 'Accessories'] },
+  { id: 'collectibles', name: 'Collectibles', subs: ['LEGO', 'Figures', 'Other'] },
+  { id: 'other', name: 'Other', subs: [] },
+].map(c => ({ id: c.id, name: c.name, subs: c.subs.map(s => ({ id: c.id + '-' + slug(s), name: s })) }));
+
+const STATUS_LABELS = { want: 'Want', gift: 'Gift idea', bought: 'Bought' };
+
+/* ---------- 2. SMALL HELPERS ---------- */
+
+const $ = sel => document.querySelector(sel);
+
+function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+
+// Unique id for items and new categories
+function makeId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+// Escape text before putting it inside HTML, so names like "<b>" can't break the page
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Turns HTML entities like "&amp;" or "&#39;" (common in og:title) back into characters
+function decodeEntities(s) {
+  if (!s || !/&[#a-z0-9]+;/i.test(s)) return s || '';
+  const t = document.createElement('textarea');
+  t.innerHTML = s;
+  return t.value;
+}
+
+// "$1,299.99" -> 1299.99 ; "" -> null
+function parsePrice(v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  let s = String(v).trim();
+  if (!s) return null;
+  // "1.299,99" (European style) -> "1299.99"
+  if (/^\D*\d{1,3}(\.\d{3})+,\d{1,2}\D*$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  s = s.replace(/[^0-9.]/g, '');
+  const n = parseFloat(s);
+  return isFinite(n) ? Math.round(n * 100) / 100 : null;
+}
+
+function money(amount, currency) {
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: amount % 1 ? 2 : 0 }).format(amount);
+  } catch { return amount.toFixed(2) + ' ' + currency; }
+}
+
+function fmtDate(ms) {
+  return new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ---------- 3. INDEXEDDB (STORAGE) ----------
+   Two "object stores" (like tables):
+     items : one record per wishlist item (key = id). Photos are stored as Blobs.
+     meta  : app settings as { key, value } (categories, last backup date, rates, etc.)
+*/
+
+let dbPromise;
+function openDB() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('items')) db.createObjectStore('items', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return dbPromise;
+}
+
+// Runs one request inside a transaction and returns its result as a Promise
+async function dbRun(storeName, mode, makeRequest) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, mode);
+    const req = makeRequest(tx.objectStore(storeName));
+    tx.oncomplete = () => resolve(req ? req.result : undefined);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+const dbAll = store => dbRun(store, 'readonly', s => s.getAll());
+const dbPut = (store, value) => dbRun(store, 'readwrite', s => s.put(value));
+const dbDelete = (store, key) => dbRun(store, 'readwrite', s => s.delete(key));
+async function metaGet(key, fallback) {
+  const rec = await dbRun('meta', 'readonly', s => s.get(key));
+  return rec ? rec.value : fallback;
+}
+const metaSet = (key, value) => dbPut('meta', { key, value });
+
+/* ---------- 4. IMAGES ---------- */
+
+// Loads a Blob/File into an <img> element (this also applies the photo's rotation)
+function loadImage(blob) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read image')); };
+    img.src = url;
+  });
+}
+
+// Scales an image down to IMAGE_MAX_WIDTH and re-saves it as JPEG. Returns a Blob.
+async function compressImage(blob) {
+  const img = await loadImage(blob);
+  const scale = Math.min(1, IMAGE_MAX_WIDTH / img.naturalWidth);
+  const w = Math.round(img.naturalWidth * scale);
+  const h = Math.round(img.naturalHeight * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';               // transparent PNGs get a white background instead of black
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  return new Promise(res => canvas.toBlob(b => res(b), 'image/jpeg', IMAGE_QUALITY));
+}
+
+// Tries to download an image URL and save a real copy.
+// Many stores block this (a browser rule called CORS); then we return null
+// and the caller keeps just the link instead.
+async function fetchImageBlob(url) {
+  try {
+    const res = await fetch(url, { mode: 'cors' });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob.type.startsWith('image/')) return null;
+    return await compressImage(blob);
+  } catch { return null; }
+}
+
+// base64 text (with or without "data:image/...;base64," in front) -> Blob
+function base64ToBlob(b64) {
+  const clean = String(b64).replace(/^data:[^,]*,/, '').replace(/\s/g, '');
+  const bytes = atob(clean);
+  const arr = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+  return new Blob([arr], { type: 'image/jpeg' });
+}
+
+function blobToDataURL(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+// Object URLs let <img> show a Blob. We cache one per item so we don't make new ones every render.
+const imgUrlCache = new Map();   // itemId -> { blob, url }
+function imageSrc(item) {
+  if (item.img) {
+    const hit = imgUrlCache.get(item.id);
+    if (hit && hit.blob === item.img) return hit.url;
+    if (hit) URL.revokeObjectURL(hit.url);
+    const url = URL.createObjectURL(item.img);
+    imgUrlCache.set(item.id, { blob: item.img, url });
+    return url;
+  }
+  return item.imgUrl || '';      // fallback: show from the web (needs internet)
+}
+
+/* ---------- 5. EXCHANGE RATES ----------
+   Rates are downloaded at most every RATES_MAX_AGE_HOURS and kept in the database,
+   so totals still convert when you're offline (using the last saved rates).
+*/
+
+async function refreshRates(force) {
+  const saved = state.rates;
+  const fresh = saved && (Date.now() - saved.fetchedAt) < RATES_MAX_AGE_HOURS * 3600e3;
+  if (!force && (fresh || !navigator.onLine || !state.settings.convert)) return;
+  for (const src of RATE_SOURCES) {
+    try {
+      const res = await fetch(src.url, { cache: 'no-store' });
+      if (!res.ok) continue;
+      const parsed = src.parse(await res.json());
+      if (!parsed.rates || !parsed.rates.MXN) continue;
+      state.rates = { ...parsed, fetchedAt: Date.now() };
+      await metaSet('rates', state.rates);
+      render();
+      return;
+    } catch { /* try the next source */ }
+  }
+}
+
+// Converts an amount into the home currency. Returns null if we don't have the rate.
+function toHome(amount, cur) {
+  const home = state.settings.homeCurrency;
+  if (cur === home) return amount;
+  const r = state.rates && state.rates.rates;
+  if (!r || !r[cur] || !r[home]) return null;
+  return amount / r[cur] * r[home];      // rates are "per 1 USD"
+}
+
+/* ---------- 6. APP STATE & LOADING ---------- */
+
+const state = {
+  items: [],
+  categories: [],
+  rates: null,
+  lastBackup: null,
+  settings: { homeCurrency: 'USD', convert: true },
+  // What the main screen is showing. Saved in localStorage so it survives restarts.
+  ui: { cat: 'all', sub: 'all', status: 'active', sort: 'newest', search: '', min: null, max: null, view: 'grid', showPrice: false },
+};
+
+async function loadAll() {
+  state.items = await dbAll('items');
+  let cats = await metaGet('categories', null);
+  if (!cats) { cats = DEFAULT_CATEGORIES; await metaSet('categories', cats); }
+  state.categories = cats;
+  state.rates = await metaGet('rates', null);
+  state.lastBackup = await metaGet('lastBackup', null);
+  state.settings = { ...state.settings, ...(await metaGet('settings', {})) };
+  try { Object.assign(state.ui, JSON.parse(localStorage.getItem('wishlist-ui') || '{}')); } catch {}
+  state.ui.search = '';
+  if (state.ui.cat !== 'all' && state.ui.cat !== 'none' && !findCat(state.ui.cat)) { state.ui.cat = 'all'; state.ui.sub = 'all'; }
+}
+
+function saveUI() {
+  const { search, ...keep } = state.ui;
+  try { localStorage.setItem('wishlist-ui', JSON.stringify(keep)); } catch {}
+}
+const saveCategories = () => metaSet('categories', state.categories);
+const saveSettings = () => metaSet('settings', state.settings);
+
+const findCat = id => state.categories.find(c => c.id === id);
+const findSub = (cat, id) => cat ? cat.subs.find(s => s.id === id) : null;
+const catName = id => (findCat(id) || {}).name || 'Uncategorized';
+
+/* ---------- 7. FILTERING, SORTING, TOTALS ---------- */
+
+// Price used for sorting/filtering: converted to home currency when possible
+function comparablePrice(item) {
+  if (item.price == null) return null;
+  const v = state.settings.convert ? toHome(item.price, item.currency) : null;
+  return v == null ? item.price : v;
+}
+
+function visibleItems() {
+  const u = state.ui;
+  const q = u.search.trim().toLowerCase();
+  let list = state.items.filter(it => {
+    if (u.status === 'active' ? it.status === 'bought' : (u.status !== 'all' && it.status !== u.status)) return false;
+    if (u.cat === 'none') { if (it.cat && findCat(it.cat)) return false; }
+    else if (u.cat !== 'all' && it.cat !== u.cat) return false;
+    if (u.sub !== 'all' && it.sub !== u.sub) return false;
+    if (u.min != null || u.max != null) {
+      const p = comparablePrice(it);
+      if (p == null) return false;
+      if (u.min != null && p < u.min) return false;
+      if (u.max != null && p > u.max) return false;
+    }
+    if (q) {
+      const hay = [it.name, it.store, it.notes].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const byPrice = dir => (a, b) => {
+    const pa = comparablePrice(a), pb = comparablePrice(b);
+    if (pa == null && pb == null) return 0;
+    if (pa == null) return 1;            // items without a price always go last
+    if (pb == null) return -1;
+    return dir * (pa - pb);
+  };
+  const sorters = {
+    'newest': (a, b) => b.added - a.added,
+    'oldest': (a, b) => a.added - b.added,
+    'price-asc': byPrice(1),
+    'price-desc': byPrice(-1),
+    'name': (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+    'priority': (a, b) => (b.priority || 0) - (a.priority || 0) || b.added - a.added,
+  };
+  return list.sort(sorters[u.sort] || sorters.newest);
+}
+
+// Builds the text for the bottom bar, e.g. "Shoes · 6 items" / "$540 + MX$1,200 ≈ $611"
+function totalsText(list) {
+  const u = state.ui;
+  let label = 'All items';
+  if (u.cat === 'none') label = 'Uncategorized';
+  else if (u.cat !== 'all') {
+    const c = findCat(u.cat);
+    label = c ? c.name : 'All items';
+    const s = findSub(c, u.sub);
+    if (s) label = s.name;
+  }
+  if (u.status === 'bought') label += ' (bought)';
+  if (u.status === 'gift') label += ' (gift ideas)';
+
+  // Add up prices separately for each currency
+  const sums = {};
+  for (const it of list) if (it.price != null) sums[it.currency] = (sums[it.currency] || 0) + it.price;
+  const curs = Object.keys(sums);
+  let main = `${label} · ${list.length} item${list.length === 1 ? '' : 's'}`;
+  let sub = '';
+  if (curs.length) {
+    const home = state.settings.homeCurrency;
+    curs.sort((a, b) => (a === home ? -1 : b === home ? 1 : a.localeCompare(b)));
+    const parts = curs.map(c => money(sums[c], c));
+    if (curs.length === 1) {
+      main += ` · ${parts[0]}`;
+    } else {
+      sub = parts.join(' + ');
+      if (state.settings.convert) {
+        let total = 0, ok = true;
+        for (const c of curs) { const v = toHome(sums[c], c); if (v == null) { ok = false; break; } total += v; }
+        if (ok) {
+          main += ` · ≈ ${money(total, home)}`;
+          if (state.rates) sub += ` · rates ${state.rates.date || ''}`;
+        }
+      }
+    }
+  }
+  const unpriced = list.filter(it => it.price == null).length;
+  if (unpriced) sub = (sub ? sub + ' · ' : '') + `${unpriced} without price`;
+  return { main, sub };
+}
+
+/* ---------- 8. RENDERING THE MAIN SCREEN ---------- */
+
+const ICON_GRID = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+const ICON_LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>';
+
+function render() {
+  renderChips();
+  renderItems();
+  renderBackupBanner();
+  // The button shows the view you'd switch TO
+  $('#viewBtn').innerHTML = state.ui.view === 'grid' ? ICON_LIST : ICON_GRID;
+  $('#statusSel').value = state.ui.status;
+  $('#sortSel').value = state.ui.sort;
+  $('#pricePanel').classList.toggle('hidden', !state.ui.showPrice);
+  $('#priceBtn').classList.toggle('on', state.ui.min != null || state.ui.max != null || state.ui.showPrice);
+}
+
+function renderChips() {
+  const u = state.ui;
+  const hasUncat = state.items.some(it => !it.cat || !findCat(it.cat));
+  let html = `<button class="chip ${u.cat === 'all' ? 'on' : ''}" data-cat="all">All</button>`;
+  for (const c of state.categories) html += `<button class="chip ${u.cat === c.id ? 'on' : ''}" data-cat="${esc(c.id)}">${esc(c.name)}</button>`;
+  if (hasUncat) html += `<button class="chip ${u.cat === 'none' ? 'on' : ''}" data-cat="none">Uncategorized</button>`;
+  $('#catChips').innerHTML = html;
+
+  const cat = findCat(u.cat);
+  const subBox = $('#subChips');
+  if (cat && cat.subs.length) {
+    let s = `<button class="chip ${u.sub === 'all' ? 'on' : ''}" data-sub="all">All ${esc(cat.name)}</button>`;
+    for (const sc of cat.subs) s += `<button class="chip ${u.sub === sc.id ? 'on' : ''}" data-sub="${esc(sc.id)}">${esc(sc.name)}</button>`;
+    subBox.innerHTML = s;
+    subBox.classList.remove('hidden');
+  } else {
+    subBox.classList.add('hidden');
+    subBox.innerHTML = '';
+  }
+}
+
+function starsMini(n) { return n ? '★'.repeat(n) : ''; }
+
+function cardHTML(it) {
+  const src = imageSrc(it);
+  const thumb = src
+    ? `<img src="${esc(src)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ph',textContent:'${esc((it.name[0] || '?').toUpperCase())}'}))">`
+    : `<span class="ph">${esc((it.name[0] || '?').toUpperCase())}</span>`;
+  const badge = it.status !== 'want' ? `<span class="badge">${STATUS_LABELS[it.status]}</span>` : '';
+  const price = it.price != null ? money(it.price, it.currency) : '—';
+  const cat = findCat(it.cat);
+  const subName = (findSub(cat, it.sub) || {}).name;
+  const line2 = [it.store, subName || (cat && cat.name), it.status !== 'want' ? STATUS_LABELS[it.status] : ''].filter(Boolean).join(' · ');
+  return `<button class="card" data-id="${esc(it.id)}">
+    <div class="thumb">${thumb}${badge}</div>
+    <div class="body">
+      <p class="name">${esc(it.name)}</p>
+      ${state.ui.view === 'list' ? `<div class="sub-line">${esc(line2)}</div>` : ''}
+      <div class="meta"><span class="price">${esc(price)}</span><span class="stars-mini">${starsMini(it.priority)}</span></div>
+    </div>
+  </button>`;
+}
+
+function renderItems() {
+  const list = visibleItems();
+  const box = $('#items');
+  box.className = state.ui.view;
+  box.innerHTML = list.map(cardHTML).join('');
+
+  const empty = $('#empty');
+  if (!list.length) {
+    empty.innerHTML = state.items.length
+      ? '<b>Nothing matches</b>Try another category, status or search.'
+      : '<b>Your wishlist is empty</b>Tap + to add your first item, or share a product page to your Wishlist Shortcut.';
+    empty.classList.remove('hidden');
+  } else empty.classList.add('hidden');
+
+  const t = totalsText(list);
+  $('#totalMain').textContent = t.main;
+  $('#totalSub').textContent = t.sub;
+}
+
+function renderBackupBanner() {
+  const days = state.lastBackup ? (Date.now() - state.lastBackup) / 864e5 : Infinity;
+  const snoozed = Number(localStorage.getItem('wishlist-backup-snooze') || 0) > Date.now();
+  const show = state.items.length > 0 && days > BACKUP_REMINDER_DAYS && !snoozed;
+  $('#backupText').textContent = state.lastBackup
+    ? `Last backup was ${Math.floor(days)} days ago.`
+    : `You haven't backed up yet. iOS can clear web app data.`;
+  $('#backupBanner').classList.toggle('hidden', !show);
+}
+
+/* ---------- 9. BOTTOM SHEETS ---------- */
+
+const openSheets = [];
+function openSheet(id) {
+  const el = document.getElementById(id);
+  if (!openSheets.includes(el)) openSheets.push(el);
+  openSheets.forEach((s, i) => s.style.zIndex = 50 + i);   // newest sheet on top
+  el.classList.add('open');
+  $('#backdrop').classList.add('open');
+  document.body.classList.add('locked');
+  el.querySelector('.sheet-body').scrollTop = 0;
+}
+function closeSheet(id) {
+  const el = typeof id === 'string' ? document.getElementById(id) : id;
+  el.classList.remove('open');
+  const i = openSheets.indexOf(el);
+  if (i >= 0) openSheets.splice(i, 1);
+  if (!openSheets.length) {
+    $('#backdrop').classList.remove('open');
+    document.body.classList.remove('locked');
+  }
+}
+function closeTopSheet() { if (openSheets.length) closeSheet(openSheets[openSheets.length - 1]); }
+
+/* ---------- 10. ADD / EDIT FORM ---------- */
+
+// Holds the form's in-progress values while it's open
+let form = null;
+
+function fillCurrencySelect(sel, value) {
+  const list = CURRENCIES.includes(value) || !value ? CURRENCIES : [...CURRENCIES, value];
+  sel.innerHTML = list.map(c => `<option ${c === value ? 'selected' : ''}>${c}</option>`).join('');
+}
+
+function fillCategorySelects() {
+  const catSel = $('#fCat'), subSel = $('#fSub');
+  catSel.innerHTML = `<option value="">Uncategorized</option>`
+    + state.categories.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')
+    + `<option value="__new">+ New category…</option>`;
+  catSel.value = form.cat && findCat(form.cat) ? form.cat : '';
+  const cat = findCat(form.cat);
+  subSel.innerHTML = `<option value="">None</option>`
+    + (cat ? cat.subs.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('') : '')
+    + (cat ? `<option value="__new">+ New subcategory…</option>` : '');
+  subSel.value = findSub(cat, form.sub) ? form.sub : '';
+  subSel.disabled = !cat;
+}
+
+function renderFormStars() {
+  $('#fStars').innerHTML = [1, 2, 3, 4, 5].map(n =>
+    `<button data-star="${n}" class="${n <= form.priority ? 'on' : ''}" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`).join('');
+}
+function renderFormStatus() {
+  document.querySelectorAll('#fStatus button').forEach(b => b.classList.toggle('on', b.dataset.v === form.status));
+}
+function renderFormPhoto() {
+  const pv = $('#fPreview');
+  let src = '';
+  if (form.img) { if (form.previewUrl) URL.revokeObjectURL(form.previewUrl); form.previewUrl = URL.createObjectURL(form.img); src = form.previewUrl; }
+  else if (form.imgUrl) src = form.imgUrl;
+  pv.innerHTML = src ? `<img src="${esc(src)}" alt="">` : 'No photo';
+  $('#rmPhotoBtn').classList.toggle('hidden', !src);
+}
+
+// Opens the form. Pass an existing item to edit it, or a "prefill" object for a new one.
+function openForm(item, prefill = {}) {
+  const base = item || {
+    id: null, name: '', price: null, currency: state.settings.homeCurrency, cat: '', sub: '',
+    url: '', store: '', notes: '', priority: 0, status: 'want', img: null, imgUrl: '',
+  };
+  form = { ...base, ...prefill };
+  $('#formTitle').textContent = item ? 'Edit item' : 'New item';
+  $('#fName').value = form.name || '';
+  $('#fPrice').value = form.price != null ? form.price : '';
+  fillCurrencySelect($('#fCur'), form.currency || 'USD');
+  $('#fUrl').value = form.url || '';
+  $('#fStore').value = form.store || '';
+  $('#fNotes').value = form.notes || '';
+  $('#fImgUrl').value = form.img ? '' : (form.imgUrl || '');
+  $('#imgHint').textContent = (!form.img && form.imgUrl) ? 'Showing the photo from the web. Tap "Get" to try saving a copy.' : '';
+  fillCategorySelects();
+  renderFormStars();
+  renderFormStatus();
+  renderFormPhoto();
+  openSheet('formSheet');
+}
+
+async function handlePhotoFile(file) {
+  if (!file) return;
+  $('#imgHint').textContent = 'Processing photo…';
+  try {
+    form.img = await compressImage(file);
+    form.imgUrl = '';
+    $('#fImgUrl').value = '';
+    $('#imgHint').textContent = `Saved (${Math.round(form.img.size / 1024)} KB).`;
+  } catch { $('#imgHint').textContent = "Couldn't read that photo."; }
+  renderFormPhoto();
+}
+
+async function handleImageUrl() {
+  const url = $('#fImgUrl').value.trim();
+  if (!url) return;
+  $('#imgHint').textContent = 'Downloading…';
+  const blob = await fetchImageBlob(url);
+  if (blob) {
+    form.img = blob; form.imgUrl = '';
+    $('#imgHint').textContent = `Saved a copy (${Math.round(blob.size / 1024)} KB).`;
+  } else {
+    form.img = null; form.imgUrl = url;
+    $('#imgHint').textContent = "This site blocks saving its images, so the photo will load from the web (needs internet). Tip: use the Shortcut, or screenshot it and use Library.";
+  }
+  renderFormPhoto();
+}
+
+async function saveForm() {
+  const name = $('#fName').value.trim();
+  if (!name) { toast('Name is required'); $('#fName').focus(); return; }
+  const now = Date.now();
+  const status = form.status;
+  const item = {
+    id: form.id || makeId(),
+    name,
+    price: parsePrice($('#fPrice').value),
+    currency: $('#fCur').value,
+    cat: form.cat || '',
+    sub: form.sub || '',
+    url: normalizeUrl($('#fUrl').value),
+    store: $('#fStore').value.trim(),
+    notes: $('#fNotes').value.trim(),
+    priority: form.priority || 0,
+    status,
+    img: form.img || null,
+    imgUrl: form.img ? '' : (form.imgUrl || ''),
+    added: form.added || now,
+    updated: now,
+    boughtAt: status === 'bought' ? (form.boughtAt || now) : null,
+  };
+  await dbPut('items', item);
+  const i = state.items.findIndex(x => x.id === item.id);
+  if (i >= 0) state.items[i] = item; else state.items.push(item);
+  closeSheet('formSheet');
+  render();
+  if (openSheets.includes($('#detailSheet'))) showDetail(item.id);
+  toast(form.id ? 'Saved' : 'Added to your wishlist');
+  form = null;
+}
+
+function normalizeUrl(u) {
+  u = (u || '').trim();
+  if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+  return u;
+}
+
+// Asks for a new category / subcategory name from inside the form
+async function newCategoryFromForm(isSub) {
+  const name = (prompt(isSub ? 'New subcategory name' : 'New category name') || '').trim();
+  if (!name) { fillCategorySelects(); return; }
+  if (isSub) {
+    const cat = findCat(form.cat);
+    const sub = { id: makeId(), name };
+    cat.subs.push(sub);
+    form.sub = sub.id;
+  } else {
+    const cat = { id: makeId(), name, subs: [] };
+    state.categories.push(cat);
+    form.cat = cat.id; form.sub = '';
+  }
+  await saveCategories();
+  fillCategorySelects();
+  renderChips();
+}
+
+/* ---------- 11. DETAIL VIEW ---------- */
+
+let detailId = null;
+function showDetail(id) {
+  const it = state.items.find(x => x.id === id);
+  if (!it) return;
+  detailId = id;
+  const src = imageSrc(it);
+  const cat = findCat(it.cat);
+  const subName = (findSub(cat, it.sub) || {}).name;
+  const rows = [
+    ['Category', esc(cat ? cat.name + (subName ? ' › ' + subName : '') : 'Uncategorized')],
+    ['Status', esc(STATUS_LABELS[it.status]) + (it.boughtAt ? ` (${fmtDate(it.boughtAt)})` : '')],
+    it.store ? ['Store / brand', esc(it.store)] : null,
+    it.url ? ['Link', `<a href="${esc(it.url)}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(hostOf(it.url))}</a>`] : null,
+    ['Added', fmtDate(it.added)],
+  ].filter(Boolean);
+
+  let converted = '';
+  if (it.price != null && it.currency !== state.settings.homeCurrency) {
+    const v = toHome(it.price, it.currency);
+    if (v != null) converted = ` <span style="font-size:14px;color:var(--muted);font-weight:400">≈ ${esc(money(v, state.settings.homeCurrency))}</span>`;
+  }
+
+  $('#detailBody').innerHTML = `
+    ${src ? `<img class="detail-img" src="${esc(src)}" alt="">` : `<div class="detail-ph">${esc((it.name[0] || '?').toUpperCase())}</div>`}
+    <h3>${esc(it.name)}</h3>
+    <div class="big-price">${it.price != null ? esc(money(it.price, it.currency)) : 'No price'}${converted}</div>
+    <div class="stars" id="dStars" style="margin-top:8px">${[1, 2, 3, 4, 5].map(n => `<button data-star="${n}" class="${n <= (it.priority || 0) ? 'on' : ''}">★</button>`).join('')}</div>
+    <dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+    ${it.notes ? `<div class="notes">${esc(it.notes)}</div>` : ''}
+    <div class="actions">
+      ${it.url ? `<a class="btn primary" style="text-align:center;text-decoration:none" href="${esc(it.url)}" target="_blank" rel="noopener">Open product page</a>` : ''}
+      ${it.status === 'bought'
+        ? `<button class="btn" data-act="want">Want again</button>`
+        : `<button class="btn" data-act="bought">Mark as bought</button>`}
+      ${it.status === 'gift' ? `<button class="btn" data-act="want">Move to Want</button>` : (it.status === 'want' ? `<button class="btn" data-act="gift">Mark as gift idea</button>` : '')}
+      <button class="btn" data-act="edit">Edit</button>
+      <button class="btn danger" data-act="delete">Delete</button>
+    </div>`;
+  openSheet('detailSheet');
+}
+
+function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } }
+
+async function updateItem(id, changes) {
+  const it = state.items.find(x => x.id === id);
+  if (!it) return;
+  Object.assign(it, changes, { updated: Date.now() });
+  await dbPut('items', it);
+  render();
+}
+
+async function detailAction(act) {
+  const it = state.items.find(x => x.id === detailId);
+  if (!it) return;
+  if (act === 'edit') return openForm(it);
+  if (act === 'delete') {
+    if (!confirm(`Delete "${it.name}"? This can't be undone.`)) return;
+    await dbDelete('items', it.id);
+    state.items = state.items.filter(x => x.id !== it.id);
+    const c = imgUrlCache.get(it.id); if (c) { URL.revokeObjectURL(c.url); imgUrlCache.delete(it.id); }
+    closeSheet('detailSheet');
+    render();
+    return toast('Deleted');
+  }
+  if (act === 'bought') { await updateItem(it.id, { status: 'bought', boughtAt: Date.now() }); toast('Marked as bought'); }
+  if (act === 'want') { await updateItem(it.id, { status: 'want', boughtAt: null }); toast('Back on your Want list'); }
+  if (act === 'gift') { await updateItem(it.id, { status: 'gift' }); toast('Marked as gift idea'); }
+  showDetail(it.id);
+}
+
+/* ---------- 12. SETTINGS: CATEGORIES, CURRENCY, EXPORT / IMPORT ---------- */
+
+function renderSettings() {
+  fillCurrencySelect($('#homeCur'), state.settings.homeCurrency);
+  $('#convertToggle').checked = !!state.settings.convert;
+  $('#ratesInfo').textContent = state.rates
+    ? `Rates from ${state.rates.date || 'unknown date'} (free public data, refreshed about twice a day when online).`
+    : (state.settings.convert ? 'No rates downloaded yet. They load the next time you\'re online.' : 'Mixed currencies are shown separately.');
+  $('#backupInfo').textContent = state.lastBackup
+    ? `Last backup: ${fmtDate(state.lastBackup)}. Save the file somewhere safe (iCloud Drive / Files).`
+    : 'No backup yet. The file includes your photos.';
+
+  $('#catEditor').innerHTML = state.categories.map(c => `
+    <div class="cat-block">
+      <div class="cat-line"><span class="nm">${esc(c.name)}</span>
+        <button class="mini" data-cact="rename" data-cat="${esc(c.id)}">Rename</button>
+        <button class="mini danger" data-cact="delete" data-cat="${esc(c.id)}">Delete</button></div>
+      ${c.subs.map(s => `
+        <div class="cat-line subl"><span class="nm">${esc(s.name)}</span>
+          <button class="mini" data-cact="rename-sub" data-cat="${esc(c.id)}" data-sub="${esc(s.id)}">Rename</button>
+          <button class="mini danger" data-cact="delete-sub" data-cat="${esc(c.id)}" data-sub="${esc(s.id)}">Delete</button></div>`).join('')}
+      <div class="cat-line subl"><button class="mini" data-cact="add-sub" data-cat="${esc(c.id)}">+ Add subcategory</button></div>
+    </div>`).join('');
+
+  if (navigator.storage && navigator.storage.estimate) {
+    navigator.storage.estimate().then(e => {
+      $('#storageInfo').textContent = `${state.items.length} items · about ${(e.usage / 1048576).toFixed(1)} MB used on this device.`;
+    }).catch(() => {});
+  } else $('#storageInfo').textContent = `${state.items.length} items.`;
+}
+
+async function categoryAction(act, catId, subId) {
+  const cat = findCat(catId);
+  if (!cat) return;
+  if (act === 'rename') {
+    const n = (prompt('Rename category', cat.name) || '').trim();
+    if (n) cat.name = n;
+  } else if (act === 'delete') {
+    const count = state.items.filter(i => i.cat === cat.id).length;
+    if (!confirm(`Delete "${cat.name}"?${count ? ` Its ${count} item(s) will become Uncategorized.` : ''}`)) return;
+    state.categories = state.categories.filter(c => c.id !== cat.id);
+    for (const it of state.items.filter(i => i.cat === cat.id)) { it.cat = ''; it.sub = ''; await dbPut('items', it); }
+    if (state.ui.cat === cat.id) { state.ui.cat = 'all'; state.ui.sub = 'all'; }
+  } else if (act === 'add-sub') {
+    const n = (prompt(`New subcategory in ${cat.name}`) || '').trim();
+    if (n) cat.subs.push({ id: makeId(), name: n });
+  } else if (act === 'rename-sub') {
+    const s = findSub(cat, subId);
+    const n = (prompt('Rename subcategory', s.name) || '').trim();
+    if (n) s.name = n;
+  } else if (act === 'delete-sub') {
+    const s = findSub(cat, subId);
+    if (!confirm(`Delete "${s.name}"? Items in it stay in ${cat.name}.`)) return;
+    cat.subs = cat.subs.filter(x => x.id !== subId);
+    for (const it of state.items.filter(i => i.sub === subId)) { it.sub = ''; await dbPut('items', it); }
+    if (state.ui.sub === subId) state.ui.sub = 'all';
+  }
+  await saveCategories();
+  renderSettings();
+  render();
+}
+
+async function addCategory() {
+  const n = (prompt('New category name') || '').trim();
+  if (!n) return;
+  state.categories.push({ id: makeId(), name: n, subs: [] });
+  await saveCategories();
+  renderSettings();
+  render();
+}
+
+// EXPORT: one JSON file with everything, photos included as base64 text
+async function exportBackup() {
+  toast('Preparing backup…');
+  const items = [];
+  for (const it of state.items) {
+    items.push({ ...it, img: it.img ? await blobToDataURL(it.img) : null });
+  }
+  const data = { app: 'wishlist', version: 1, exportedAt: new Date().toISOString(), categories: state.categories, settings: state.settings, items };
+  const name = `wishlist-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
+
+  try {
+    // On iPhone, the share sheet is the reliable way to "Save to Files"
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Wishlist backup' });
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file);
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return toast('Backup cancelled');
+    return toast('Backup failed: ' + (e.message || e));
+  }
+  state.lastBackup = Date.now();
+  await metaSet('lastBackup', state.lastBackup);
+  renderSettings();
+  render();
+  toast('Backup ready');
+}
+
+// IMPORT: merges a backup into what's already here (same item id = replaced by the backup's copy)
+async function importBackup(file) {
+  if (!file) return;
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { return toast("That file isn't a valid backup"); }
+  if (!data || data.app !== 'wishlist' || !Array.isArray(data.items)) return toast("That file isn't a Wishlist backup");
+  if (!confirm(`Import ${data.items.length} items from this backup? Items with the same id will be replaced; others are kept.`)) return;
+
+  // Merge categories by id (backup's names win, subcategories are combined)
+  for (const bc of data.categories || []) {
+    const mine = findCat(bc.id);
+    if (!mine) state.categories.push(bc);
+    else {
+      mine.name = bc.name;
+      for (const bs of bc.subs || []) {
+        const s = findSub(mine, bs.id);
+        if (s) s.name = bs.name; else mine.subs.push(bs);
+      }
+    }
+  }
+  await saveCategories();
+
+  let n = 0;
+  for (const raw of data.items) {
+    if (!raw || !raw.id || !raw.name) continue;
+    const it = { ...raw, img: raw.img ? base64ToBlob(raw.img) : null };
+    await dbPut('items', it);
+    n++;
+  }
+  state.items = await dbAll('items');
+  render();
+  renderSettings();
+  toast(`Imported ${n} items`);
+}
+
+/* ---------- 13. SHORTCUT HANDOFF ----------
+   The iPhone Shortcut copies a "bundle" to the clipboard. It's JSON like:
+     { "wishlist": 1, "name": "...", "price": "129.99", "currency": "USD",
+       "url": "https://...", "store": "...", "cat": "Clothes", "sub": "Shoes",
+       "img": "<base64 JPEG>", "imgUrl": "https://..." }
+   Every field except "wishlist" is optional. Category names are matched case-insensitively.
+*/
+
+// Turns a bundle (or URL params) into values for openForm()
+async function prefillFromData(d) {
+  const pre = {};
+  if (d.name || d.title) pre.name = decodeEntities(String(d.name || d.title)).trim();
+  const price = parsePrice(d.price);
+  if (price != null) pre.price = price;
+  if (d.currency || d.cur) pre.currency = String(d.currency || d.cur).toUpperCase().trim().slice(0, 3);
+  if (d.url || d.link) pre.url = String(d.url || d.link).trim();
+  if (d.store || d.brand) pre.store = decodeEntities(String(d.store || d.brand)).trim();
+  if (d.notes) pre.notes = String(d.notes);
+  if (d.priority) pre.priority = Math.max(0, Math.min(5, parseInt(d.priority, 10) || 0));
+  if (d.status && STATUS_LABELS[d.status]) pre.status = d.status;
+
+  // Category / subcategory by name (or by id)
+  const cn = String(d.cat || d.category || '').trim().toLowerCase();
+  if (cn) {
+    const cat = state.categories.find(c => c.name.toLowerCase() === cn || c.id === cn);
+    if (cat) {
+      pre.cat = cat.id;
+      const sn = String(d.sub || d.subcategory || '').trim().toLowerCase();
+      const sub = sn && cat.subs.find(s => s.name.toLowerCase() === sn || s.id === sn);
+      if (sub) pre.sub = sub.id;
+    }
+  }
+
+  // Photo: a base64 image from the Shortcut is best (always works).
+  // Otherwise try to download the image URL, and if the site blocks that, keep the link.
+  if (d.img && String(d.img).length > 100 && !/^https?:/i.test(d.img)) {
+    try { pre.img = await compressImage(base64ToBlob(d.img)); } catch { /* ignore a bad image */ }
+  }
+  const imgUrl = d.imgUrl || (/^https?:/i.test(d.img || '') ? d.img : '');
+  if (!pre.img && imgUrl) {
+    const blob = await fetchImageBlob(imgUrl);
+    if (blob) pre.img = blob; else pre.imgUrl = imgUrl;
+  }
+  return pre;
+}
+
+// Looks at pasted text and decides what it is
+async function handlePastedText(text) {
+  text = (text || '').trim();
+  if (!text) { toast('Clipboard is empty'); return false; }
+  const start = text.indexOf('{'), end = text.lastIndexOf('}');
+  if (start >= 0 && end > start) {
+    try {
+      const d = JSON.parse(text.slice(start, end + 1));
+      if (d && (d.wishlist || d.name || d.url)) {
+        closeSheet('addSheet'); closeSheet('pasteSheet');
+        toast('Reading from Shortcut…');
+        openForm(null, await prefillFromData(d));
+        return true;
+      }
+    } catch { /* not JSON, fall through */ }
+  }
+  if (/^https?:\/\/\S+$/i.test(text)) {          // just a link
+    closeSheet('addSheet'); closeSheet('pasteSheet');
+    openForm(null, { url: text });
+    return true;
+  }
+  toast("That doesn't look like something from the Shortcut");
+  return false;
+}
+
+async function pasteFromClipboard() {
+  // iOS may show a small "Paste" bubble asking permission; tap it.
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error('no clipboard api');
+    const text = await navigator.clipboard.readText();
+    await handlePastedText(text);
+  } catch {
+    // Clipboard reading blocked or denied: let the user paste by hand instead
+    $('#pasteArea').value = '';
+    openSheet('pasteSheet');
+    setTimeout(() => $('#pasteArea').focus(), 300);
+  }
+}
+
+// URL parameters, e.g. index.html?add=1&name=...&price=...&url=...&img=...&cat=...
+// (Works when the app is opened in Safari. See the README for why the Shortcut uses the clipboard.)
+async function handleUrlParams() {
+  const p = new URLSearchParams(location.search);
+  if (!p.has('add')) return;
+  const d = Object.fromEntries(p.entries());
+  if (d.img) { d.imgUrl = d.img; delete d.img; }
+  history.replaceState(null, '', location.pathname);   // clean the URL so a refresh doesn't re-open the form
+  openForm(null, await prefillFromData(d));
+}
+
+/* ---------- 14. EVENTS & STARTUP ---------- */
+
+function wireEvents() {
+  // Search (small delay so typing stays smooth)
+  let searchTimer;
+  $('#search').addEventListener('input', e => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { state.ui.search = e.target.value; renderItems(); }, 120);
+  });
+
+  // Category and subcategory chips
+  $('#catChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-cat]'); if (!b) return;
+    state.ui.cat = b.dataset.cat; state.ui.sub = 'all';
+    saveUI(); render();
+  });
+  $('#subChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-sub]'); if (!b) return;
+    state.ui.sub = b.dataset.sub; saveUI(); render();
+  });
+
+  $('#statusSel').addEventListener('change', e => { state.ui.status = e.target.value; saveUI(); render(); });
+  $('#sortSel').addEventListener('change', e => { state.ui.sort = e.target.value; saveUI(); render(); });
+  $('#viewBtn').addEventListener('click', () => { state.ui.view = state.ui.view === 'grid' ? 'list' : 'grid'; saveUI(); render(); });
+
+  // Price range filter
+  $('#priceBtn').addEventListener('click', () => { state.ui.showPrice = !state.ui.showPrice; saveUI(); render(); });
+  const onPrice = () => {
+    state.ui.min = parsePrice($('#minPrice').value);
+    state.ui.max = parsePrice($('#maxPrice').value);
+    saveUI(); renderItems();
+    $('#priceBtn').classList.toggle('on', true);
+  };
+  $('#minPrice').addEventListener('input', onPrice);
+  $('#maxPrice').addEventListener('input', onPrice);
+  $('#clearPrice').addEventListener('click', () => {
+    $('#minPrice').value = ''; $('#maxPrice').value = '';
+    state.ui.min = state.ui.max = null; state.ui.showPrice = false; saveUI(); render();
+  });
+
+  // Tapping a card opens its details
+  $('#items').addEventListener('click', e => {
+    const c = e.target.closest('.card'); if (c) showDetail(c.dataset.id);
+  });
+
+  // Sheets: backdrop tap or any [data-close] button closes the top sheet
+  $('#backdrop').addEventListener('click', closeTopSheet);
+  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeSheet(b.closest('.sheet'))));
+
+  // Add menu
+  $('#addBtn').addEventListener('click', () => openSheet('addSheet'));
+  $('#pasteBtn').addEventListener('click', pasteFromClipboard);
+  $('#blankBtn').addEventListener('click', () => { closeSheet('addSheet'); openForm(null); });
+  $('#pasteUse').addEventListener('click', () => handlePastedText($('#pasteArea').value));
+
+  // Form controls
+  $('#saveBtn').addEventListener('click', saveForm);
+  $('#camBtn').addEventListener('click', () => $('#camInput').click());
+  $('#libBtn').addEventListener('click', () => $('#libInput').click());
+  $('#camInput').addEventListener('change', e => { handlePhotoFile(e.target.files[0]); e.target.value = ''; });
+  $('#libInput').addEventListener('change', e => { handlePhotoFile(e.target.files[0]); e.target.value = ''; });
+  $('#fetchImgBtn').addEventListener('click', handleImageUrl);
+  $('#rmPhotoBtn').addEventListener('click', () => { form.img = null; form.imgUrl = ''; $('#fImgUrl').value = ''; $('#imgHint').textContent = ''; renderFormPhoto(); });
+  $('#fStars').addEventListener('click', e => {
+    const b = e.target.closest('[data-star]'); if (!b) return;
+    const n = +b.dataset.star;
+    form.priority = form.priority === n ? 0 : n;      // tap the same star again to clear
+    renderFormStars();
+  });
+  $('#fStatus').addEventListener('click', e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    form.status = b.dataset.v; renderFormStatus();
+  });
+  $('#fCat').addEventListener('change', e => {
+    if (e.target.value === '__new') return newCategoryFromForm(false);
+    form.cat = e.target.value; form.sub = ''; fillCategorySelects();
+  });
+  $('#fSub').addEventListener('change', e => {
+    if (e.target.value === '__new') return newCategoryFromForm(true);
+    form.sub = e.target.value;
+  });
+
+  // Detail view buttons and quick star rating
+  $('#detailBody').addEventListener('click', async e => {
+    const a = e.target.closest('[data-act]');
+    if (a) return detailAction(a.dataset.act);
+    const s = e.target.closest('[data-star]');
+    if (s) {
+      const it = state.items.find(x => x.id === detailId);
+      const n = +s.dataset.star;
+      await updateItem(detailId, { priority: it.priority === n ? 0 : n });
+      showDetail(detailId);
+    }
+  });
+
+  // Settings
+  $('#settingsBtn').addEventListener('click', () => { renderSettings(); openSheet('settingsSheet'); });
+  $('#exportBtn').addEventListener('click', exportBackup);
+  $('#importBtn').addEventListener('click', () => $('#importInput').click());
+  $('#importInput').addEventListener('change', e => { importBackup(e.target.files[0]); e.target.value = ''; });
+  $('#addCatBtn').addEventListener('click', addCategory);
+  $('#catEditor').addEventListener('click', e => {
+    const b = e.target.closest('[data-cact]'); if (b) categoryAction(b.dataset.cact, b.dataset.cat, b.dataset.sub);
+  });
+  $('#homeCur').addEventListener('change', async e => { state.settings.homeCurrency = e.target.value; await saveSettings(); renderSettings(); render(); });
+  $('#convertToggle').addEventListener('change', async e => {
+    state.settings.convert = e.target.checked; await saveSettings();
+    if (state.settings.convert) await refreshRates(true);
+    renderSettings(); render();
+  });
+
+  // Backup banner
+  $('#backupNow').addEventListener('click', exportBackup);
+  $('#backupLater').addEventListener('click', () => {
+    localStorage.setItem('wishlist-backup-snooze', String(Date.now() + 3 * 864e5));   // hide for 3 days
+    renderBackupBanner();
+  });
+
+  // When you come back to the app, refresh rates if they're old
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshRates(); });
+}
+
+async function start() {
+  // Ask the browser to treat our storage as important (less likely to be auto-cleared)
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  wireEvents();
+  try {
+    await loadAll();
+  } catch (e) {
+    document.body.insertAdjacentHTML('afterbegin', `<p style="padding:20px;color:var(--danger)">Couldn't open storage: ${esc(e.message)}</p>`);
+    return;
+  }
+  $('#minPrice').value = state.ui.min ?? '';
+  $('#maxPrice').value = state.ui.max ?? '';
+  render();
+  await handleUrlParams();
+  refreshRates();
+
+  // Offline support
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+start();
+</script>
+</body>
+</html>
