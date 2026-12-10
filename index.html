@@ -321,6 +321,23 @@ main { padding: 16px 20px calc(var(--safe-bottom) + 120px); }
 .setting-row select { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; }
 .setting-row input[type=checkbox] { accent-color: var(--ink); }
 
+/* List switcher (the title at the top) */
+.list-switch {
+  flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; text-align: left;
+  display: flex; align-items: center; gap: 6px; color: var(--text);
+}
+.list-switch h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+.list-switch svg { width: 20px; height: 20px; flex: 0 0 20px; color: var(--muted); margin-top: 4px; }
+.list-row {
+  display: flex; align-items: center; gap: 10px; padding: 14px 14px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 18px; margin-bottom: 8px;
+}
+.list-row.on { border-color: var(--text); }
+.list-row .pick { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; text-align: left; }
+.list-row .nm { display: block; font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-row .cnt { display: block; font-size: 13px; color: var(--muted); }
+.preview-frame { width: 100%; height: 68vh; border: 1px solid var(--line); border-radius: 18px; background: var(--bg); }
+
 /* Toast message */
 .toast {
   position: fixed; left: 50%; bottom: calc(var(--safe-bottom) + 96px); transform: translateX(-50%) translateY(20px);
@@ -336,7 +353,13 @@ main { padding: 16px 20px calc(var(--safe-bottom) + 120px); }
 <div class="topbar">
   <div class="header">
     <div class="header-row">
-      <h1>Wishlist</h1>
+      <button class="list-switch" id="listBtn" aria-label="Switch list">
+        <h1 id="listTitle">Wishlist</h1>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <button class="icon-btn" id="shareBtn" aria-label="Share list">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+      </button>
       <button class="icon-btn" id="viewBtn" aria-label="Switch grid or list view"></button>
       <button class="icon-btn" id="settingsBtn" aria-label="Settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -455,6 +478,11 @@ main { padding: 16px 20px calc(var(--safe-bottom) + 120px); }
       <div class="field narrow"><label for="fCur">Currency</label><select id="fCur"></select></div>
     </div>
 
+    <div class="field" id="fListField">
+      <label for="fList">List</label>
+      <select id="fList"></select>
+    </div>
+
     <div class="row">
       <div class="field"><label for="fCat">Category</label><select id="fCat"></select></div>
       <div class="field"><label for="fSub">Subcategory</label><select id="fSub"></select></div>
@@ -482,6 +510,33 @@ main { padding: 16px 20px calc(var(--safe-bottom) + 120px); }
 <section class="sheet" id="detailSheet">
   <div class="sheet-head"><h2>Details</h2><button data-close>Done</button></div>
   <div class="sheet-body detail" id="detailBody"></div>
+</section>
+
+<!-- Lists: switch between separate wishlists -->
+<section class="sheet" id="listsSheet">
+  <div class="sheet-head"><h2>Lists</h2><button data-close>Done</button></div>
+  <div class="sheet-body">
+    <div id="listsBody"></div>
+    <button class="btn block" id="newListBtn">+ New list</button>
+    <p class="hint">Each list has its own items and totals. New items (and pastes from the Shortcut) go into the list you have open.</p>
+  </div>
+</section>
+
+<!-- Share: makes a pretty page you can text to someone -->
+<section class="sheet" id="shareSheet">
+  <div class="sheet-head"><h2>Share list</h2><button data-close>Close</button></div>
+  <div class="sheet-body">
+    <p class="hint" style="margin-top:0" id="shareInfo"></p>
+    <button class="btn primary block" id="shareScreenBtn">Share what's on screen</button>
+    <button class="btn block" id="shareAllBtn">Share whole list</button>
+    <button class="btn block" id="previewBtn">Preview</button>
+    <p class="hint">Makes one page with photos, prices and links. Send it in Messages and they can open and scroll it, no app needed. It's a snapshot, so send a new one after you add things.</p>
+  </div>
+</section>
+
+<section class="sheet" id="previewSheet">
+  <div class="sheet-head"><h2>Preview</h2><button data-close>Done</button></div>
+  <div class="sheet-body"><iframe class="preview-frame" id="previewFrame" title="Shared page preview"></iframe></div>
 </section>
 
 <!-- Settings -->
@@ -568,6 +623,10 @@ const DEFAULT_CATEGORIES = [
 ].map(c => ({ id: c.id, name: c.name, subs: c.subs.map(s => ({ id: c.id + '-' + slug(s), name: s })) }));
 
 const STATUS_LABELS = { want: 'Want', gift: 'Gift idea', bought: 'Bought' };
+
+// The first list. Items saved before lists existed have no "list" field and belong here.
+const DEFAULT_LISTS = [{ id: 'main', name: 'My wishlist' }];
+const SHARE_IMAGE_WIDTH = 480;   // photos in shared pages are made smaller so the file stays light
 
 /* ---------- 2. SMALL HELPERS ---------- */
 
@@ -775,11 +834,12 @@ function toHome(amount, cur) {
 const state = {
   items: [],
   categories: [],
+  lists: [],
   rates: null,
   lastBackup: null,
   settings: { homeCurrency: 'USD', convert: true },
   // What the main screen is showing. Saved in localStorage so it survives restarts.
-  ui: { cat: 'all', sub: 'all', status: 'active', sort: 'newest', search: '', min: null, max: null, view: 'grid', showPrice: false },
+  ui: { list: 'main', cat: 'all', sub: 'all', status: 'active', sort: 'newest', search: '', min: null, max: null, view: 'grid', showPrice: false },
 };
 
 async function loadAll() {
@@ -787,11 +847,13 @@ async function loadAll() {
   let cats = await metaGet('categories', null);
   if (!cats) { cats = DEFAULT_CATEGORIES; await metaSet('categories', cats); }
   state.categories = cats;
+  state.lists = await metaGet('lists', null) || DEFAULT_LISTS.map(l => ({ ...l }));
   state.rates = await metaGet('rates', null);
   state.lastBackup = await metaGet('lastBackup', null);
   state.settings = { ...state.settings, ...(await metaGet('settings', {})) };
   try { Object.assign(state.ui, JSON.parse(localStorage.getItem('wishlist-ui') || '{}')); } catch {}
   state.ui.search = '';
+  if (!findList(state.ui.list)) state.ui.list = state.lists[0].id;
   if (state.ui.cat !== 'all' && state.ui.cat !== 'none' && !findCat(state.ui.cat)) { state.ui.cat = 'all'; state.ui.sub = 'all'; }
 }
 
@@ -801,6 +863,13 @@ function saveUI() {
 }
 const saveCategories = () => metaSet('categories', state.categories);
 const saveSettings = () => metaSet('settings', state.settings);
+const saveLists = () => metaSet('lists', state.lists);
+
+const findList = id => state.lists.find(l => l.id === id);
+const currentList = () => findList(state.ui.list) || state.lists[0];
+// Which list an item is in (items from before lists existed, or from a deleted list, go to the first list)
+const listOf = it => (it.list && findList(it.list)) ? it.list : state.lists[0].id;
+const itemsInList = id => state.items.filter(it => listOf(it) === id);
 
 const findCat = id => state.categories.find(c => c.id === id);
 const findSub = (cat, id) => cat ? cat.subs.find(s => s.id === id) : null;
@@ -819,6 +888,7 @@ function visibleItems() {
   const u = state.ui;
   const q = u.search.trim().toLowerCase();
   let list = state.items.filter(it => {
+    if (listOf(it) !== u.list) return false;
     if (u.status === 'active' ? it.status === 'bought' : (u.status !== 'all' && it.status !== u.status)) return false;
     if (u.cat === 'none') { if (it.cat && findCat(it.cat)) return false; }
     else if (u.cat !== 'all' && it.cat !== u.cat) return false;
@@ -903,6 +973,8 @@ const ICON_GRID = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const ICON_LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>';
 
 function render() {
+  $('#listTitle').textContent = currentList().name;
+  document.title = currentList().name;
   renderChips();
   renderItems();
   renderBackupBanner();
@@ -916,7 +988,7 @@ function render() {
 
 function renderChips() {
   const u = state.ui;
-  const hasUncat = state.items.some(it => !it.cat || !findCat(it.cat));
+  const hasUncat = itemsInList(state.ui.list).some(it => !it.cat || !findCat(it.cat));
   let html = `<button class="chip ${u.cat === 'all' ? 'on' : ''}" data-cat="all">All</button>`;
   for (const c of state.categories) html += `<button class="chip ${u.cat === c.id ? 'on' : ''}" data-cat="${esc(c.id)}">${esc(c.name)}</button>`;
   if (hasUncat) html += `<button class="chip ${u.cat === 'none' ? 'on' : ''}" data-cat="none">Uncategorized</button>`;
@@ -1060,6 +1132,7 @@ function openForm(item, prefill = {}) {
   const base = item || {
     id: null, name: '', price: null, currency: state.settings.homeCurrency, cat: '', sub: '',
     url: '', store: '', notes: '', priority: 0, status: 'want', img: null, imgUrl: '',
+    list: state.ui.list,
   };
   form = { ...base, ...prefill };
   $('#formTitle').textContent = item ? 'Edit item' : 'New item';
@@ -1072,6 +1145,9 @@ function openForm(item, prefill = {}) {
   $('#fImgUrl').value = form.img ? '' : (form.imgUrl || '');
   $('#imgHint').textContent = (!form.img && form.imgUrl) ? 'Showing the photo from the web. Tap "Get" to try saving a copy.' : '';
   fillCategorySelects();
+  $('#fList').innerHTML = state.lists.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');
+  $('#fList').value = item ? listOf(item) : (findList(form.list) ? form.list : state.ui.list);
+  $('#fListField').classList.toggle('hidden', state.lists.length < 2);
   renderFormStars();
   renderFormStatus();
   renderFormPhoto();
@@ -1115,6 +1191,7 @@ async function saveForm() {
     name,
     price: parsePrice($('#fPrice').value),
     currency: $('#fCur').value,
+    list: $('#fList').value || state.ui.list,
     cat: form.cat || '',
     sub: form.sub || '',
     url: normalizeUrl($('#fUrl').value),
@@ -1134,7 +1211,8 @@ async function saveForm() {
   closeSheet('formSheet');
   render();
   if (openSheets.includes($('#detailSheet'))) showDetail(item.id);
-  toast(form.id ? 'Saved' : 'Added to your wishlist');
+  if (item.list !== state.ui.list) toast(`Saved to "${findList(item.list).name}"`);
+  else toast(form.id ? 'Saved' : 'Added');
   form = null;
 }
 
@@ -1319,7 +1397,7 @@ async function exportBackup() {
   for (const it of state.items) {
     items.push({ ...it, img: it.img ? await blobToDataURL(it.img) : null });
   }
-  const data = { app: 'wishlist', version: 1, exportedAt: new Date().toISOString(), categories: state.categories, settings: state.settings, items };
+  const data = { app: 'wishlist', version: 2, exportedAt: new Date().toISOString(), categories: state.categories, lists: state.lists, settings: state.settings, items };
   const name = `wishlist-backup-${new Date().toISOString().slice(0, 10)}.json`;
   const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
 
@@ -1367,6 +1445,13 @@ async function importBackup(file) {
   }
   await saveCategories();
 
+  // Merge lists by id (backup's names win)
+  for (const bl of data.lists || []) {
+    const mine = findList(bl.id);
+    if (mine) mine.name = bl.name; else state.lists.push({ id: bl.id, name: bl.name });
+  }
+  await saveLists();
+
   let n = 0;
   for (const raw of data.items) {
     if (!raw || !raw.id || !raw.name) continue;
@@ -1400,6 +1485,9 @@ async function prefillFromData(d) {
   if (d.notes) pre.notes = String(d.notes);
   if (d.priority) pre.priority = Math.max(0, Math.min(5, parseInt(d.priority, 10) || 0));
   if (d.status && STATUS_LABELS[d.status]) pre.status = d.status;
+  const ln = String(d.list || '').trim().toLowerCase();
+  const lst = ln && state.lists.find(l => l.name.toLowerCase() === ln || l.id === ln);
+  if (lst) pre.list = lst.id;
 
   // Category / subcategory by name (or by id)
   const cn = String(d.cat || d.category || '').trim().toLowerCase();
@@ -1476,6 +1564,196 @@ async function handleUrlParams() {
   openForm(null, await prefillFromData(d));
 }
 
+/* ---------- 13b. LISTS ----------
+   Separate wishlists (yours, your girlfriend's, ...). Every item has a "list" id.
+*/
+
+function renderLists() {
+  $('#listsBody').innerHTML = state.lists.map(l => {
+    const n = itemsInList(l.id).length;
+    return `<div class="list-row ${l.id === state.ui.list ? 'on' : ''}">
+      <button class="pick" data-list="${esc(l.id)}">
+        <span class="nm">${esc(l.name)}</span>
+        <span class="cnt">${n} item${n === 1 ? '' : 's'}${l.id === state.ui.list ? ' · open now' : ''}</span>
+      </button>
+      <button class="mini" data-lact="rename" data-list="${esc(l.id)}">Rename</button>
+      ${state.lists.length > 1 ? `<button class="mini danger" data-lact="delete" data-list="${esc(l.id)}">Delete</button>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function switchList(id) {
+  state.ui.list = id;
+  state.ui.cat = 'all'; state.ui.sub = 'all';     // start each list unfiltered
+  saveUI();
+  render();
+  window.scrollTo(0, 0);
+}
+
+async function listAction(act, id) {
+  const l = findList(id);
+  if (!l) return;
+  if (act === 'rename') {
+    const n = (prompt('Rename list', l.name) || '').trim();
+    if (!n) return;
+    l.name = n;
+  } else if (act === 'delete') {
+    const items = itemsInList(id);
+    if (!confirm(`Delete the list "${l.name}"${items.length ? ` and its ${items.length} item(s)` : ''}? This can't be undone.`)) return;
+    for (const it of items) await dbDelete('items', it.id);
+    state.items = state.items.filter(it => !items.includes(it));
+    state.lists = state.lists.filter(x => x.id !== id);
+    if (state.ui.list === id) switchList(state.lists[0].id);
+  }
+  await saveLists();
+  renderLists();
+  render();
+}
+
+async function newList() {
+  const n = (prompt('Name for the new list (e.g. "Valeria")') || '').trim();
+  if (!n) return;
+  const l = { id: makeId(), name: n };
+  state.lists.push(l);
+  await saveLists();
+  switchList(l.id);
+  closeSheet('listsSheet');
+  toast(`Now showing "${n}"`);
+}
+
+/* ---------- 13c. SHARE A LIST AS A PAGE ----------
+   Builds one self-contained HTML file (photos included) that looks like the app.
+   No JavaScript inside it, so it opens in Messages' preview, Safari, or any browser.
+*/
+
+// Shrinks a photo for the shared page and returns it as a data: URL
+async function shareImageData(blob) {
+  try {
+    const img = await loadImage(blob);
+    const scale = Math.min(1, SHARE_IMAGE_WIDTH / img.naturalWidth);
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.72);
+  } catch { return ''; }
+}
+
+// "whole" = every item in the open list except Bought ones; otherwise exactly what's on screen
+function shareItems(whole) {
+  if (!whole) return visibleItems();
+  return itemsInList(state.ui.list).filter(it => it.status !== 'bought').sort((a, b) => b.added - a.added);
+}
+
+async function buildSharePage(items) {
+  const listName = currentList().name;
+  const t = totalsText(items);
+
+  // Group by category, in the same order as the app's chips
+  const groups = [];
+  for (const c of state.categories) {
+    const its = items.filter(it => it.cat === c.id);
+    if (its.length) groups.push({ name: c.name, items: its });
+  }
+  const loose = items.filter(it => !it.cat || !findCat(it.cat));
+  if (loose.length) groups.push({ name: groups.length ? 'Other things' : '', items: loose });
+
+  let sections = '';
+  for (const g of groups) {
+    let cards = '';
+    for (const it of g.items) {
+      let src = it.img ? await shareImageData(it.img) : (it.imgUrl || '');
+      const initial = esc((it.name[0] || '?').toUpperCase());
+      const cat = findCat(it.cat);
+      const subName = (findSub(cat, it.sub) || {}).name;
+      const brand = it.store || subName || '';
+      const tag = it.status === 'gift' ? '<span class="tag">Gift idea</span>' : (it.status === 'bought' ? '<span class="tag">Bought</span>' : '');
+      cards += `<div class="card">
+        <div class="tile">${src ? `<img src="${esc(src)}" alt="">` : `<span class="ph">${initial}</span>`}${tag}</div>
+        ${brand ? `<div class="brand">${esc(brand)}</div>` : ''}
+        <div class="name">${esc(it.name)}</div>
+        <div class="row"><span class="price">${it.price != null ? esc(money(it.price, it.currency)) : ''}</span><span class="stars">${it.priority ? '★'.repeat(it.priority) : ''}</span></div>
+        ${it.notes ? `<div class="notes">${esc(it.notes)}</div>` : ''}
+        ${it.url ? `<a class="link" href="${esc(it.url)}">View product →</a>` : ''}
+      </div>`;
+    }
+    sections += `${g.name ? `<h2>${esc(g.name)} <span>${g.items.length}</span></h2>` : ''}<div class="grid">${cards}</div>`;
+  }
+
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(listName)}</title>
+<style>
+:root{--bg:#efebe4;--surface:#f8f6f2;--well:#e3ded5;--text:#161514;--muted:#8a857c;--line:rgba(22,21,20,.1);--ink:#161514;--on-ink:#f8f6f2;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#11100f;--surface:#1b1a18;--well:#e4e0d8;--text:#f2efe9;--muted:#8f8a82;--line:rgba(242,239,233,.12);--ink:#f2efe9;--on-ink:#161514}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:28px 18px 40px;max-width:900px;margin:0 auto}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:34px;font-weight:600;letter-spacing:-.03em;margin:4px 0 6px;line-height:1.1}
+.sum{font-size:15px;color:var(--muted);margin:0 0 4px}.sum b{color:var(--text);font-weight:600}
+h2{font-family:"New York",ui-serif,Georgia,serif;font-weight:400;font-size:24px;margin:30px 2px 12px}
+h2 span{font-family:-apple-system,system-ui,sans-serif;font-size:13px;color:var(--muted);vertical-align:middle;margin-left:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px 14px}
+.tile{aspect-ratio:4/5;background:var(--well);border-radius:20px;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative}
+.tile img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+.ph{font-family:"New York",ui-serif,Georgia,serif;font-size:44px;color:#8a857c;opacity:.6}
+.tag{position:absolute;top:10px;left:10px;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:var(--surface);color:var(--text)}
+.brand{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin:10px 2px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name{font-size:14px;font-weight:500;line-height:1.3;margin:0 2px}
+.row{display:flex;justify-content:space-between;align-items:center;margin:6px 2px 0}
+.price{font-size:15px;font-weight:600}.stars{font-size:11px;color:var(--muted);letter-spacing:1px}
+.notes{font-size:12px;color:var(--muted);margin:6px 2px 0;line-height:1.35}
+.link{display:inline-block;margin:10px 2px 0;font-size:13px;font-weight:600;color:var(--on-ink);background:var(--ink);padding:8px 14px;border-radius:999px;text-decoration:none}
+.foot{margin-top:40px;text-align:center;font-size:12px;color:var(--muted)}
+</style></head>
+<body>
+<div class="eyebrow">Wishlist</div>
+<h1>${esc(listName)}</h1>
+<p class="sum"><b>${items.length} item${items.length === 1 ? '' : 's'}</b>${items.some(it => it.price != null) ? ` · ${esc(t.amount)}` : ''}</p>
+${t.sub && items.some(it => it.price != null) ? `<p class="sum" style="font-size:13px">${esc(t.sub)}</p>` : ''}
+${sections || '<p class="sum">Nothing here yet.</p>'}
+<div class="foot">Shared ${esc(fmtDate(Date.now()))}</div>
+</body></html>`;
+}
+
+function openShareSheet() {
+  const onScreen = visibleItems().length;
+  const whole = shareItems(true).length;
+  $('#shareInfo').textContent = `"${currentList().name}": ${onScreen} item${onScreen === 1 ? '' : 's'} on screen right now, ${whole} in the whole list (not counting bought).`;
+  openSheet('shareSheet');
+}
+
+async function shareList(whole) {
+  const items = shareItems(whole);
+  if (!items.length) return toast('Nothing to share in this view');
+  toast('Making the page…');
+  const html = await buildSharePage(items);
+  const safe = currentList().name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'Wishlist';
+  const file = new File([html], `${safe}.html`, { type: 'text/html' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: currentList().name });
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file); a.download = file.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+    closeSheet('shareSheet');
+  } catch (e) {
+    if (e && e.name !== 'AbortError') toast('Sharing failed: ' + (e.message || e));
+  }
+}
+
+async function previewShare() {
+  const items = shareItems(false);
+  if (!items.length) return toast('Nothing to show in this view');
+  $('#previewFrame').srcdoc = await buildSharePage(items);
+  openSheet('previewSheet');
+}
+
 /* ---------- 14. EVENTS & STARTUP ---------- */
 
 function wireEvents() {
@@ -1499,6 +1777,22 @@ function wireEvents() {
 
   $('#statusSel').addEventListener('change', e => { state.ui.status = e.target.value; saveUI(); render(); });
   $('#sortSel').addEventListener('change', e => { state.ui.sort = e.target.value; saveUI(); render(); });
+  // Lists
+  $('#listBtn').addEventListener('click', () => { renderLists(); openSheet('listsSheet'); });
+  $('#newListBtn').addEventListener('click', newList);
+  $('#listsBody').addEventListener('click', e => {
+    const act = e.target.closest('[data-lact]');
+    if (act) return listAction(act.dataset.lact, act.dataset.list);
+    const pick = e.target.closest('.pick');
+    if (pick) { switchList(pick.dataset.list); closeSheet('listsSheet'); }
+  });
+
+  // Share
+  $('#shareBtn').addEventListener('click', openShareSheet);
+  $('#shareScreenBtn').addEventListener('click', () => shareList(false));
+  $('#shareAllBtn').addEventListener('click', () => shareList(true));
+  $('#previewBtn').addEventListener('click', previewShare);
+
   $('#viewBtn').addEventListener('click', () => { state.ui.view = state.ui.view === 'grid' ? 'list' : 'grid'; saveUI(); render(); });
 
   // Price range filter
