@@ -1611,7 +1611,7 @@ async function listAction(act, id) {
 }
 
 async function newList() {
-  const n = (prompt('Name for the new list (e.g. "Valeria")') || '').trim();
+  const n = (prompt('Name for the new list (e.g. "Her wishlist")') || '').trim();
   if (!n) return;
   const l = { id: makeId(), name: n };
   state.lists.push(l);
