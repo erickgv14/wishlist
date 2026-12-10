@@ -336,7 +336,6 @@ main { padding: 16px 20px calc(var(--safe-bottom) + 120px); }
 .list-row .pick { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; text-align: left; }
 .list-row .nm { display: block; font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .list-row .cnt { display: block; font-size: 13px; color: var(--muted); }
-.preview-frame { width: 100%; height: 68vh; border: 1px solid var(--line); border-radius: 18px; background: var(--bg); }
 
 /* Toast message */
 .toast {
@@ -529,15 +528,10 @@ main { padding: 16px 20px calc(var(--safe-bottom) + 120px); }
     <p class="hint" style="margin-top:0" id="shareInfo"></p>
     <button class="btn primary block" id="shareScreenBtn">Share what's on screen</button>
     <button class="btn block" id="shareAllBtn">Share whole list</button>
-    <button class="btn block" id="previewBtn">Preview</button>
-    <p class="hint">Makes one page with photos, prices and links. Send it in Messages and they can open and scroll it, no app needed. It's a snapshot, so send a new one after you add things.</p>
+    <p class="hint">Makes a PDF with photos, prices and tappable "View product" buttons. Send it in Messages and they can open and scroll it, no app needed. It's a snapshot, so send a new one after you add things. Tip: send it to yourself first to preview it.</p>
   </div>
 </section>
 
-<section class="sheet" id="previewSheet">
-  <div class="sheet-head"><h2>Preview</h2><button data-close>Done</button></div>
-  <div class="sheet-body"><iframe class="preview-frame" id="previewFrame" title="Shared page preview"></iframe></div>
-</section>
 
 <!-- Settings -->
 <section class="sheet" id="settingsSheet">
@@ -626,7 +620,6 @@ const STATUS_LABELS = { want: 'Want', gift: 'Gift idea', bought: 'Bought' };
 
 // The first list. Items saved before lists existed have no "list" field and belong here.
 const DEFAULT_LISTS = [{ id: 'main', name: 'My wishlist' }];
-const SHARE_IMAGE_WIDTH = 480;   // photos in shared pages are made smaller so the file stays light
 
 /* ---------- 2. SMALL HELPERS ---------- */
 
@@ -1621,36 +1614,94 @@ async function newList() {
   toast(`Now showing "${n}"`);
 }
 
-/* ---------- 13c. SHARE A LIST AS A PAGE ----------
-   Builds one self-contained HTML file (photos included) that looks like the app.
-   No JavaScript inside it, so it opens in Messages' preview, Safari, or any browser.
+/* ---------- 13c. SHARE A LIST AS A PDF ----------
+   Builds a PDF that looks like the app: photo tiles, brand, name, price, and a
+   tappable "View product" button. PDFs open in Messages with working links.
+   The PDF library (jspdf.min.js) sits next to this file and only loads when you share.
 */
 
-// Shrinks a photo for the shared page and returns it as a data: URL
-async function shareImageData(blob) {
+const PDF = {
+  W: 420, H: 860, M: 22, GAP: 14,                 // page size and margins, in points
+  bg: '#efebe4', well: '#e3ded5', text: '#161514', muted: '#8a857c', ink: '#161514', onInk: '#f8f6f2',
+};
+PDF.CW = (PDF.W - PDF.M * 2 - PDF.GAP) / 2;        // card width (2 per row)
+PDF.TH = Math.round(PDF.CW * 1.25);                // photo tile height (4:5 like the app)
+PDF.CARD_H = PDF.TH + 112;                         // tile + text + button + spacing
+
+let jsPDFReady = null;
+function loadJsPDF() {
+  if (window.jspdf) return Promise.resolve();
+  if (!jsPDFReady) {
+    jsPDFReady = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'jspdf.min.js';
+      s.onload = resolve;
+      s.onerror = () => { jsPDFReady = null; reject(new Error('Could not load the PDF maker. Are you online?')); };
+      document.head.appendChild(s);
+    });
+  }
+  return jsPDFReady;
+}
+
+// The PDF's built-in fonts only know Western characters, so swap fancy ones for plain ones
+function pdfText(s) {
+  return String(s ?? '')
+    .replace(/[‘’‚′]/g, "'").replace(/[“”„″]/g, '"')
+    .replace(/[‐‑‒–—―−]/g, '-').replace(/…/g, '...').replace(/≈/g, '~')
+    .replace(/[   ]/g, ' ')
+    .replace(/[^\x00-\xFF€™•]/g, '');
+}
+
+// Gets the item's photo as an <img>: the saved copy, or (if only a web link) tries to download it
+async function photoFor(it) {
   try {
-    const img = await loadImage(blob);
-    const scale = Math.min(1, SHARE_IMAGE_WIDTH / img.naturalWidth);
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.72);
-  } catch { return ''; }
+    if (it.img) return await loadImage(it.img);
+    if (it.imgUrl) {
+      const res = await fetch(it.imgUrl, { mode: 'cors' });
+      if (res.ok) return await loadImage(await res.blob());
+    }
+  } catch { /* site blocks downloads: fall back to a letter */ }
+  return null;
 }
 
-// "whole" = every item in the open list except Bought ones; otherwise exactly what's on screen
-function shareItems(whole) {
-  if (!whole) return visibleItems();
-  return itemsInList(state.ui.list).filter(it => it.status !== 'bought').sort((a, b) => b.added - a.added);
+// Draws one photo tile (rounded, beige, product photo blended in) and returns it as JPEG data
+async function tileImage(it) {
+  const S = 2.2;                                   // extra pixels so it's sharp on iPhone
+  const w = Math.round(PDF.CW * S), h = Math.round(PDF.TH * S), r = 20 * S;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = PDF.bg; ctx.fillRect(0, 0, w, h);                 // page color behind the rounded corners
+  ctx.beginPath();
+  ctx.moveTo(r, 0); ctx.arcTo(w, 0, w, h, r); ctx.arcTo(w, h, 0, h, r); ctx.arcTo(0, h, 0, 0, r); ctx.arcTo(0, 0, w, 0, r);
+  ctx.closePath(); ctx.fillStyle = PDF.well; ctx.fill(); ctx.save(); ctx.clip();
+  const img = await photoFor(it);
+  if (img) {
+    const k = Math.min(w / img.naturalWidth, h / img.naturalHeight);   // "contain" fit
+    const iw = img.naturalWidth * k, ih = img.naturalHeight * k;
+    ctx.globalCompositeOperation = 'multiply';                      // white backgrounds melt into the tile
+    ctx.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
+    ctx.globalCompositeOperation = 'source-over';
+  } else {
+    ctx.fillStyle = PDF.muted; ctx.globalAlpha = .6;
+    ctx.font = `${60 * S}px Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText((it.name[0] || '?').toUpperCase(), w / 2, h / 2);
+  }
+  ctx.restore();
+  return c.toDataURL('image/jpeg', 0.82);
 }
 
-async function buildSharePage(items) {
-  const listName = currentList().name;
-  const t = totalsText(items);
+// Cuts text to fit a width, adding "..." if needed
+function fitText(doc, s, width) {
+  if (doc.getTextWidth(s) <= width) return s;
+  while (s.length > 1 && doc.getTextWidth(s + '...') > width) s = s.slice(0, -1);
+  return s.trimEnd() + '...';
+}
 
-  // Group by category, in the same order as the app's chips
+async function buildSharePdf(items) {
+  await loadJsPDF();
+  const { jsPDF } = window.jspdf;
+
+  // Group by category, in the app's order
   const groups = [];
   for (const c of state.categories) {
     const its = items.filter(it => it.cat === c.id);
@@ -1659,63 +1710,108 @@ async function buildSharePage(items) {
   const loose = items.filter(it => !it.cat || !findCat(it.cat));
   if (loose.length) groups.push({ name: groups.length ? 'Other things' : '', items: loose });
 
-  let sections = '';
+  // One long page you just scroll, like the app. (Very long lists get split into pages.)
+  let needed = 130 + 40;
+  for (const g of groups) needed += (g.name ? 38 : 0) + Math.ceil(g.items.length / 2) * PDF.CARD_H;
+  PDF.H = needed <= 14000 ? needed : 860;
+
+  const doc = new jsPDF({ unit: 'pt', format: [PDF.W, PDF.H] });
+  const listName = pdfText(currentList().name);
+  doc.setProperties({ title: listName });
+  const paintBg = () => { doc.setFillColor(PDF.bg); doc.rect(0, 0, PDF.W, PDF.H, 'F'); };
+  paintBg();
+
+  // Header
+  let y = PDF.M + 14;
+  doc.setTextColor(PDF.muted); doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+  doc.text('WISHLIST', PDF.M, y, { charSpace: 1 });
+  y += 30;
+  doc.setTextColor(PDF.text); doc.setFont('helvetica', 'bold'); doc.setFontSize(28);
+  doc.text(fitText(doc, listName, PDF.W - PDF.M * 2), PDF.M, y);
+  y += 20;
+  const t = totalsText(items);
+  const priced = items.some(it => it.price != null);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(PDF.muted);
+  doc.text(pdfText(`${items.length} item${items.length === 1 ? '' : 's'}${priced ? '  ·  ' + t.amount : ''}`), PDF.M, y);
+  if (priced && t.sub) { y += 14; doc.setFontSize(8.5); doc.text(fitText(doc, pdfText(t.sub), PDF.W - PDF.M * 2), PDF.M, y); }
+  y += 14;
+
+  const newPage = () => { doc.addPage([PDF.W, PDF.H]); paintBg(); y = PDF.M + 6; };
+
   for (const g of groups) {
-    let cards = '';
-    for (const it of g.items) {
-      let src = it.img ? await shareImageData(it.img) : (it.imgUrl || '');
-      const initial = esc((it.name[0] || '?').toUpperCase());
-      const cat = findCat(it.cat);
-      const subName = (findSub(cat, it.sub) || {}).name;
-      const brand = it.store || subName || '';
-      const tag = it.status === 'gift' ? '<span class="tag">Gift idea</span>' : (it.status === 'bought' ? '<span class="tag">Bought</span>' : '');
-      cards += `<div class="card">
-        <div class="tile">${src ? `<img src="${esc(src)}" alt="">` : `<span class="ph">${initial}</span>`}${tag}</div>
-        ${brand ? `<div class="brand">${esc(brand)}</div>` : ''}
-        <div class="name">${esc(it.name)}</div>
-        <div class="row"><span class="price">${it.price != null ? esc(money(it.price, it.currency)) : ''}</span><span class="stars">${it.priority ? '★'.repeat(it.priority) : ''}</span></div>
-        ${it.notes ? `<div class="notes">${esc(it.notes)}</div>` : ''}
-        ${it.url ? `<a class="link" href="${esc(it.url)}">View product →</a>` : ''}
-      </div>`;
+    if (g.name) {
+      if (y + 34 + PDF.CARD_H > PDF.H - PDF.M) newPage();      // keep a heading with its first row
+      y += 26;
+      doc.setFont('times', 'normal'); doc.setFontSize(20); doc.setTextColor(PDF.text);
+      const hn = pdfText(g.name);
+      doc.text(hn, PDF.M + 2, y);
+      const hw = doc.getTextWidth(hn);                   // measure while the heading font is still set
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(PDF.muted);
+      doc.text(String(g.items.length), PDF.M + 2 + hw + 6, y - 1);
+      y += 12;
     }
-    sections += `${g.name ? `<h2>${esc(g.name)} <span>${g.items.length}</span></h2>` : ''}<div class="grid">${cards}</div>`;
+    for (let i = 0; i < g.items.length; i += 2) {
+      if (y + PDF.CARD_H > PDF.H - PDF.M - 10) newPage();
+      for (let j = 0; j < 2 && i + j < g.items.length; j++) {
+        await drawCard(doc, g.items[i + j], PDF.M + j * (PDF.CW + PDF.GAP), y);
+      }
+      y += PDF.CARD_H;
+    }
   }
 
-  return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${esc(listName)}</title>
-<style>
-:root{--bg:#efebe4;--surface:#f8f6f2;--well:#e3ded5;--text:#161514;--muted:#8a857c;--line:rgba(22,21,20,.1);--ink:#161514;--on-ink:#f8f6f2;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#11100f;--surface:#1b1a18;--well:#e4e0d8;--text:#f2efe9;--muted:#8f8a82;--line:rgba(242,239,233,.12);--ink:#f2efe9;--on-ink:#161514}}
-*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text)}
-body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:28px 18px 40px;max-width:900px;margin:0 auto}
-.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-h1{font-size:34px;font-weight:600;letter-spacing:-.03em;margin:4px 0 6px;line-height:1.1}
-.sum{font-size:15px;color:var(--muted);margin:0 0 4px}.sum b{color:var(--text);font-weight:600}
-h2{font-family:"New York",ui-serif,Georgia,serif;font-weight:400;font-size:24px;margin:30px 2px 12px}
-h2 span{font-family:-apple-system,system-ui,sans-serif;font-size:13px;color:var(--muted);vertical-align:middle;margin-left:4px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px 14px}
-.tile{aspect-ratio:4/5;background:var(--well);border-radius:20px;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative}
-.tile img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
-.ph{font-family:"New York",ui-serif,Georgia,serif;font-size:44px;color:#8a857c;opacity:.6}
-.tag{position:absolute;top:10px;left:10px;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:var(--surface);color:var(--text)}
-.brand{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin:10px 2px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.name{font-size:14px;font-weight:500;line-height:1.3;margin:0 2px}
-.row{display:flex;justify-content:space-between;align-items:center;margin:6px 2px 0}
-.price{font-size:15px;font-weight:600}.stars{font-size:11px;color:var(--muted);letter-spacing:1px}
-.notes{font-size:12px;color:var(--muted);margin:6px 2px 0;line-height:1.35}
-.link{display:inline-block;margin:10px 2px 0;font-size:13px;font-weight:600;color:var(--on-ink);background:var(--ink);padding:8px 14px;border-radius:999px;text-decoration:none}
-.foot{margin-top:40px;text-align:center;font-size:12px;color:var(--muted)}
-</style></head>
-<body>
-<div class="eyebrow">Wishlist</div>
-<h1>${esc(listName)}</h1>
-<p class="sum"><b>${items.length} item${items.length === 1 ? '' : 's'}</b>${items.some(it => it.price != null) ? ` · ${esc(t.amount)}` : ''}</p>
-${t.sub && items.some(it => it.price != null) ? `<p class="sum" style="font-size:13px">${esc(t.sub)}</p>` : ''}
-${sections || '<p class="sum">Nothing here yet.</p>'}
-<div class="foot">Shared ${esc(fmtDate(Date.now()))}</div>
-</body></html>`;
+  // Footer on every page
+  const pages = doc.getNumberOfPages();
+  for (let p = 1; p <= pages; p++) {
+    doc.setPage(p);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(PDF.muted);
+    doc.text(pdfText(`Shared ${fmtDate(Date.now())}${pages > 1 ? `  ·  ${p} of ${pages}` : ''}`), PDF.W / 2, PDF.H - 14, { align: 'center' });
+  }
+  return doc.output('blob');
+}
+
+async function drawCard(doc, it, x, y) {
+  const url = it.url || '';
+  doc.addImage(await tileImage(it), 'JPEG', x, y, PDF.CW, PDF.TH);
+  if (url) doc.link(x, y, PDF.CW, PDF.TH, { url });              // tapping the photo opens the product too
+
+  if (it.status === 'gift' || it.status === 'bought') {              // little tag on the photo
+    const tag = it.status === 'gift' ? 'GIFT IDEA' : 'BOUGHT';
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5);
+    const tw = doc.getTextWidth(tag) + 4 * 0.5 + 14;
+    doc.setFillColor('#f8f6f2'); doc.roundedRect(x + 9, y + 9, tw, 15, 7.5, 7.5, 'F');
+    doc.setTextColor(PDF.text); doc.text(tag, x + 16, y + 19, { charSpace: 0.5 });
+  }
+
+  let ty = y + PDF.TH + 16;
+  const cat = findCat(it.cat);
+  const brand = pdfText(it.store || (findSub(cat, it.sub) || {}).name || '').toUpperCase();
+  if (brand) {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(PDF.muted);
+    doc.text(fitText(doc, brand, PDF.CW - 4), x + 2, ty, { charSpace: 0.5 });
+  }
+  ty += 14;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(PDF.text);
+  let lines = doc.splitTextToSize(pdfText(it.name), PDF.CW - 4);
+  if (lines.length > 2) lines = [lines[0], fitText(doc, lines.slice(1).join(' '), PDF.CW - 4)];
+  doc.text(lines, x + 2, ty, { lineHeightFactor: 1.2 });
+  ty += 30;
+  if (it.price != null) {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+    doc.text(pdfText(money(it.price, it.currency)), x + 2, ty);
+  }
+  if (it.priority) {                                                // stars drawn as small dots
+    doc.setFillColor(PDF.muted);
+    for (let k = 0; k < it.priority; k++) doc.circle(x + PDF.CW - 4 - k * 7, ty - 3.5, 2, 'F');
+  }
+  if (url) {
+    ty += 10;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+    const label = 'View product';
+    const bw = doc.getTextWidth(label) + 24, bh = 20;
+    doc.setFillColor(PDF.ink); doc.roundedRect(x + 2, ty, bw, bh, 10, 10, 'F');
+    doc.setTextColor(PDF.onInk); doc.text(label, x + 14, ty + 13.3);
+    doc.link(x + 2, ty, bw, bh, { url });
+  }
 }
 
 function openShareSheet() {
@@ -1725,13 +1821,21 @@ function openShareSheet() {
   openSheet('shareSheet');
 }
 
+// "whole" = every item in the open list except Bought ones; otherwise exactly what's on screen
+function shareItems(whole) {
+  if (!whole) return visibleItems();
+  return itemsInList(state.ui.list).filter(it => it.status !== 'bought').sort((a, b) => b.added - a.added);
+}
+
 async function shareList(whole) {
   const items = shareItems(whole);
   if (!items.length) return toast('Nothing to share in this view');
-  toast('Making the page…');
-  const html = await buildSharePage(items);
+  toast('Making the PDF…');
+  let blob;
+  try { blob = await buildSharePdf(items); }
+  catch (e) { return toast(e.message || 'Could not make the PDF'); }
   const safe = currentList().name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'Wishlist';
-  const file = new File([html], `${safe}.html`, { type: 'text/html' });
+  const file = new File([blob], `${safe}.pdf`, { type: 'application/pdf' });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({ files: [file], title: currentList().name });
@@ -1745,13 +1849,6 @@ async function shareList(whole) {
   } catch (e) {
     if (e && e.name !== 'AbortError') toast('Sharing failed: ' + (e.message || e));
   }
-}
-
-async function previewShare() {
-  const items = shareItems(false);
-  if (!items.length) return toast('Nothing to show in this view');
-  $('#previewFrame').srcdoc = await buildSharePage(items);
-  openSheet('previewSheet');
 }
 
 /* ---------- 14. EVENTS & STARTUP ---------- */
@@ -1791,7 +1888,6 @@ function wireEvents() {
   $('#shareBtn').addEventListener('click', openShareSheet);
   $('#shareScreenBtn').addEventListener('click', () => shareList(false));
   $('#shareAllBtn').addEventListener('click', () => shareList(true));
-  $('#previewBtn').addEventListener('click', previewShare);
 
   $('#viewBtn').addEventListener('click', () => { state.ui.view = state.ui.view === 'grid' ? 'list' : 'grid'; saveUI(); render(); });
 
