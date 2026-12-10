@@ -717,6 +717,39 @@ async function metaGet(key, fallback) {
 }
 const metaSet = (key, value) => dbPut('meta', { key, value });
 
+/* Photos are saved as raw bytes (ArrayBuffer), not as Blob "files".
+   Safari on iPhone has a bug: a Blob read from the database stops working once
+   its record is saved again (editing an item, marking it bought...), so the photo vanished.
+   Raw bytes don't have that problem. */
+async function putItem(item) {
+  const rec = { ...item };
+  if (item.img instanceof Blob) {
+    rec.img = await item.img.arrayBuffer();     // read the bytes BEFORE saving over the old record
+    rec.imgType = item.img.type || 'image/jpeg';
+  }
+  await dbPut('items', rec);
+}
+
+// Loads all items and turns saved photo bytes back into Blobs (in memory) for display
+async function loadItems() {
+  const recs = await dbAll('items');
+  const out = [];
+  for (const r of recs) {
+    if (r.img instanceof ArrayBuffer) {
+      r.img = new Blob([r.img], { type: r.imgType || 'image/jpeg' });
+    } else if (r.img instanceof Blob) {
+      // Saved by an older version: copy it into memory and re-save it the new way
+      try {
+        const bytes = await r.img.arrayBuffer();
+        r.img = new Blob([bytes], { type: r.img.type || 'image/jpeg' });
+        if (bytes.byteLength) await putItem(r); else r.img = null;
+      } catch { r.img = null; }               // photo was already lost; keep the rest of the item
+    }
+    out.push(r);
+  }
+  return out;
+}
+
 /* ---------- 4. IMAGES ---------- */
 
 // Loads a Blob/File into an <img> element (this also applies the photo's rotation)
@@ -836,7 +869,7 @@ const state = {
 };
 
 async function loadAll() {
-  state.items = await dbAll('items');
+  state.items = await loadItems();
   let cats = await metaGet('categories', null);
   if (!cats) { cats = DEFAULT_CATEGORIES; await metaSet('categories', cats); }
   state.categories = cats;
@@ -1198,7 +1231,7 @@ async function saveForm() {
     updated: now,
     boughtAt: status === 'bought' ? (form.boughtAt || now) : null,
   };
-  await dbPut('items', item);
+  await putItem(item);
   const i = state.items.findIndex(x => x.id === item.id);
   if (i >= 0) state.items[i] = item; else state.items.push(item);
   closeSheet('formSheet');
@@ -1289,7 +1322,7 @@ async function updateItem(id, changes) {
   const it = state.items.find(x => x.id === id);
   if (!it) return;
   Object.assign(it, changes, { updated: Date.now() });
-  await dbPut('items', it);
+  await putItem(it);
   render();
 }
 
@@ -1353,7 +1386,7 @@ async function categoryAction(act, catId, subId) {
     const count = state.items.filter(i => i.cat === cat.id).length;
     if (!confirm(`Delete "${cat.name}"?${count ? ` Its ${count} item(s) will become Uncategorized.` : ''}`)) return;
     state.categories = state.categories.filter(c => c.id !== cat.id);
-    for (const it of state.items.filter(i => i.cat === cat.id)) { it.cat = ''; it.sub = ''; await dbPut('items', it); }
+    for (const it of state.items.filter(i => i.cat === cat.id)) { it.cat = ''; it.sub = ''; await putItem(it); }
     if (state.ui.cat === cat.id) { state.ui.cat = 'all'; state.ui.sub = 'all'; }
   } else if (act === 'add-sub') {
     const n = (prompt(`New subcategory in ${cat.name}`) || '').trim();
@@ -1366,7 +1399,7 @@ async function categoryAction(act, catId, subId) {
     const s = findSub(cat, subId);
     if (!confirm(`Delete "${s.name}"? Items in it stay in ${cat.name}.`)) return;
     cat.subs = cat.subs.filter(x => x.id !== subId);
-    for (const it of state.items.filter(i => i.sub === subId)) { it.sub = ''; await dbPut('items', it); }
+    for (const it of state.items.filter(i => i.sub === subId)) { it.sub = ''; await putItem(it); }
     if (state.ui.sub === subId) state.ui.sub = 'all';
   }
   await saveCategories();
@@ -1449,10 +1482,10 @@ async function importBackup(file) {
   for (const raw of data.items) {
     if (!raw || !raw.id || !raw.name) continue;
     const it = { ...raw, img: raw.img ? base64ToBlob(raw.img) : null };
-    await dbPut('items', it);
+    await putItem(it);
     n++;
   }
-  state.items = await dbAll('items');
+  state.items = await loadItems();
   render();
   renderSettings();
   toast(`Imported ${n} items`);
